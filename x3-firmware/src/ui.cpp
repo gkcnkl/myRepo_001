@@ -438,6 +438,27 @@ void measureBar(Adafruit_GFX& g, const Measure& m, int16_t y) {
   drawEnc(g, &Inter14, e.s, kW - kM - static_cast<int16_t>(widthOf(g, &Inter14, e.s)), y + 20, 1);
 }
 
+// Measures without a goal: serif numbers side by side, the name under each.
+void numberRow(Adafruit_GFX& g, const TaskList& t, int section, int16_t y) {
+  const int n = t.numbersIn(section);
+  const int perRow = n < App::kNumbersPerRow ? n : App::kNumbersPerRow;
+  const int16_t cellW = (kW - 2 * kM) / perRow;
+  int k = 0;
+  for (int m = 0; m < t.measureCount; ++m) {
+    const Measure& me = t.measures[m];
+    if (me.section != section || me.goal > 0) continue;
+    const int16_t x = kM + (k % perRow) * cellW + (k % perRow ? 12 : 0);
+    const int16_t top = y + k / perRow * App::kNumbersH;
+    char v[40];
+    measureText(me, v, sizeof v);
+    if (me.value < 0) snprintf(v, sizeof v, "-");
+    if (k % perRow) vHairline(g, x - 12, top + 6, App::kNumbersH - 14);
+    text(g, &Play18, v, x, top + 26, cellW - 16);
+    text(g, &Inter14, me.label, x, top + 47, cellW - 16);
+    ++k;
+  }
+}
+
 void checkCircle(Adafruit_GFX& g, int16_t cx, int16_t cy, bool done, uint16_t ink, bool cancelled = false,
                  bool started = false) {
   g.drawCircle(cx, cy, 9, ink);
@@ -514,29 +535,40 @@ void drawList(Adafruit_GFX& g, const App& app, bool sleeping) {
         g.fillRect(kM - 10, y + 10, kW - 2 * kM + 20, App::kSectionH - 10, 1);
         label(g, t.sections[task.section], kM, y + 30, 0, 0);
       } else {
-        sectionHeading(g, t.sections[task.section], y + 30);
+        char head[64];
+        snprintf(head, sizeof head, "%s", t.sections[task.section]);
+        int hd, ht;
+        t.habitCounts(task.section, hd, ht);
+        if (ht > 0) snprintf(head, sizeof head, "%s · %d/%d", t.sections[task.section], hd, ht);
+        sectionHeading(g, head, y + 30);
       }
       y += App::kSectionH;
       if (app.measuresHeight(i) > 0) {
         for (int m = 0; m < t.measureCount; ++m) {
-          if (t.measures[m].section != task.section) continue;
+          if (t.measures[m].section != task.section || t.measures[m].goal <= 0) continue;
           measureBar(g, t.measures[m], y);
           y += App::kMeasureH;
         }
-        y += 6;
+        if (t.barsIn(task.section) > 0) y += 6;
+        if (t.numbersIn(task.section) > 0) {
+          numberRow(g, t, task.section, y);
+          y += (t.numbersIn(task.section) + App::kNumbersPerRow - 1) / App::kNumbersPerRow * App::kNumbersH;
+        }
       }
     }
     if (task.placeholder) continue;
+    const int16_t rowH = app.rowHeight(i);
+    const int16_t base = y + rowH / 2 + 6;  // text baseline
     const uint16_t ink = sel ? 0 : 1;
-    if (sel) g.fillRect(kM - 10, y + 1, kW - 2 * kM + 20, App::kRowH - 2, 1);
+    if (sel) g.fillRect(kM - 10, y + 1, kW - 2 * kM + 20, rowH - 2, 1);
 
-    checkCircle(g, kM + 9, y + App::kRowH / 2, task.done, ink, task.cancelled, task.started);
+    checkCircle(g, kM + 9, y + rowH / 2, task.done, ink, task.cancelled, task.started);
     int16_t tx = kM + 30;
     bool sectionTime = false;  // align times only where the section has any
     for (int k = 0; k < t.count; ++k)
       sectionTime |= t.items[k].section == task.section && t.items[k].time[0] != '\0';
     if (anyTime && sectionTime) {
-      if (task.time[0]) text(g, &Play18, task.time, tx, y + 29, kTimeColW - 8, ink);
+      if (task.time[0]) text(g, &Play18, task.time, tx, base, kTimeColW - 8, ink);
       tx += kTimeColW;
     }
     // Overdue marks: a leading run of "!" (one per day late) is drawn as
@@ -556,11 +588,11 @@ void drawList(Adafruit_GFX& g, const App& app, bool sleeping) {
     }
     Encoded e(body);
     fitWidth(g, &InterMed18, e.s, kW - kM - tx);
-    drawEnc(g, &InterMed18, e.s, tx, y + 29, ink);
-    if (task.done || task.cancelled) g.drawFastHLine(tx, y + 23, widthOf(g, &InterMed18, e.s), ink);
-    if (task.cancelled) g.drawFastHLine(tx, y + 24, widthOf(g, &InterMed18, e.s), ink);  // bolder: cancelled
-    if (!sel) hairline(g, kM, y + App::kRowH - 1, kW - 2 * kM);
-    y += App::kRowH;
+    drawEnc(g, &InterMed18, e.s, tx, base, ink);
+    if (task.done || task.cancelled) g.drawFastHLine(tx, base - 6, widthOf(g, &InterMed18, e.s), ink);
+    if (task.cancelled) g.drawFastHLine(tx, base - 5, widthOf(g, &InterMed18, e.s), ink);  // bolder: cancelled
+    if (!sel) hairline(g, kM, y + rowH - 1, kW - 2 * kM);
+    y += rowH;
   }
   if (last < t.count) label(g, "aşağıda daha var", kW - kM, App::kListBottom + 4, 2);
 

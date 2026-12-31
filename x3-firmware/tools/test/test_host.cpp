@@ -126,7 +126,7 @@ static void testLongLineKeepsUtf8Whole() {
 
 static void testMaxTasks() {
   char f[2000] = "";
-  for (int i = 0; i < 40; ++i) strcat(f, "görev\n");
+  for (int i = 0; i < 50; ++i) strcat(f, "görev\n");
   TaskList t;
   t.parse(f, strlen(f));
   CHECK(t.count == TaskList::kMax);
@@ -499,13 +499,13 @@ static void testWeather() {
   CHECK(!bad.weather.valid);
   TaskList many;
   char buf[1024] = "## Alışkanlıklar\n";
-  for (int i = 0; i < 14; ++i) {
+  for (int i = 0; i < 18; ++i) {
     char line[48];
     snprintf(line, sizeof line, "olcu: M%d | %d | 10 | x\n", i, i);
     strcat(buf, line);
   }
   many.parse(buf, strlen(buf));
-  CHECK(many.measureCount == TaskList::kMaxMeasures && TaskList::kMaxMeasures == 12);
+  CHECK(many.measureCount == TaskList::kMaxMeasures && TaskList::kMaxMeasures == 16);
 }
 
 static void testSixSections() {
@@ -549,6 +549,45 @@ static void testMeasures() {
   char enc[8];
   utf8ToFont("₺", enc, sizeof enc);
   CHECK(static_cast<unsigned char>(enc[0]) == 0x8F && enc[1] == '\0');
+}
+
+static void testHabitsAndNutrition() {
+  const char* f =
+      "# gun: 2026-12-31\n## Yapılacaklar\n[x] Rapor\n[ ] Fatura\n## Alışkanlıklar\n[x] Günce\n[ ] Akşam bakımı\n"
+      "## Beslenme\nolcu: Protein | 62 | 90 | g\nolcu: Kalori | 1240 | - | kcal\nolcu: Yağ | - | - | g\n"
+      "## Dinlenecekler\n[ ] Bölüm\n";
+  App a;
+  a.tasks.parse(f, strlen(f));
+  a.tasks.sortFinishedLast();
+  TaskList& t = a.tasks;
+  CHECK(strcmp(t.day, "2026-12-31") == 0);
+  CHECK(t.doneCount() == 1 && t.activeCount() == 3);  // habits are counted apart
+  int d, n;
+  t.habitCounts(1, d, n);
+  CHECK(d == 1 && n == 2);
+  CHECK(strcmp(t.items[2].text, "Günce") == 0);         // done, still first
+  CHECK(t.items[4].placeholder && t.items[4].section == 2);  // in its place, not at the end
+  CHECK(t.barsIn(2) == 1 && t.numbersIn(2) == 2);
+  CHECK(a.measuresHeight(4) == App::kMeasureH + 6 + App::kNumbersH);
+  char txt[48];
+  measureText(t.measures[1], txt, sizeof txt);
+  CHECK(strcmp(txt, "1.240 kcal") == 0);
+  a.selected = 3;
+  CHECK(a.onButton(Button::Confirm, 0).save && t.items[3].done);
+  a.onButton(Button::Confirm, 0);
+  CHECK(!t.items[3].done && !t.items[3].cancelled && !t.items[3].started);
+  a.onButton(Button::Confirm, 0);
+
+  char out[1024];
+  t.serialize(out, sizeof out);
+  CHECK(strstr(out, "# gun: 2026-12-31\n") && strstr(out, "olcu: Kalori | 1240 | - | kcal\nolcu: Yağ | - | - | g\n"));
+  TaskList today, tomorrow;
+  const char* g1 = "# gun: 2026-12-31\n## Alışkanlıklar\n[ ] Akşam bakımı\n";
+  const char* g2 = "# gun: 2027-01-01\n## Yapılacaklar\n[ ] Rapor\n## Alışkanlıklar\n[ ] Akşam bakımı\n";
+  today.parse(g1, strlen(g1));
+  tomorrow.parse(g2, strlen(g2));
+  CHECK(mergeDoneMarks(today, t) == 1 && today.items[0].done);
+  CHECK(mergeDoneMarks(tomorrow, t) == 1 && tomorrow.items[0].done && !tomorrow.items[1].done);
 }
 
 static void testMeasuresOnlySection() {
@@ -871,6 +910,7 @@ int main() {
   testMeasures();
   testSixSections();
   testWeather();
+  testHabitsAndNutrition();
   testMeasuresOnlySection();
   testLibraryModel();
   testShelfLayout();

@@ -40,6 +40,9 @@ struct App {
   static constexpr int kRowH = 46;
   static constexpr int kSectionH = 40;
   static constexpr int kMeasureH = 30;  // one horizontal bar under a heading
+  static constexpr int kHabitH = 35;    // a habit row: tighter than a task
+  static constexpr int kNumbersH = 62;  // a row of plain numbers (measures without a goal)
+  static constexpr int kNumbersPerRow = 4;
 
   TaskList tasks;
   Screen screen = Screen::List;
@@ -103,6 +106,8 @@ struct App {
   int measuresHeight(int i) const;
   // How many tasks fit on screen when the list starts at task `first` (>= 1).
   int rowsFrom(int first) const;
+  // Height of row i itself, without its heading.
+  int rowHeight(int i) const;
   // Whole minutes left, rounded up (25 ... 1, 0 when finished).
   int focusMinutesLeft(uint32_t nowMs) const;
 

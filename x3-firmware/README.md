@@ -129,6 +129,9 @@ gosterge: Enerji | 70 · dengeli | HRV 40 ms
 
 - `ust`, `baslik`, `alt`: başlığın üstü, başlık, tarihin yanındaki not.
 - `gosterge`: `etiket | değer | ayrıntı` (ayrıntı isteğe bağlı).
+- `olcu`: `ad | değer | hedef | birim`, başlığın altında çubuk çizilir. Hedef `-` ise yalnız sayı yazılır (ör. `olcu: Kalori | 1800 | - | kcal`); değer `-` ise veri yoktur. En çok 16.
+- `## Alışkanlıklar` altındaki satırlar alışkanlıktır: yapıldı ya da yapılmadı, üstteki görev sayısına girmez, kendi sayısı başlıkta yazar.
+- `# gun: 2026-12-31`: dosyanın günü. Alışkanlık işaretleri başka güne taşınmaz.
 - `## Ad`: bölüm başlığı; `[x]` tamamlanmış, `[ ]` açık; `saat | metin`
   saat sütununa yazılır.
 

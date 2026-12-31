@@ -29,8 +29,13 @@ bool App::needsHeading(int i, int first) const {
 int App::measuresHeight(int i) const {
   const int s = tasks.items[i].section;
   if (s < 0 || (i > 0 && tasks.items[i - 1].section == s)) return 0;
-  const int n = tasks.measuresIn(s);
-  return n > 0 ? n * kMeasureH + 6 : 0;
+  const int bars = tasks.barsIn(s);
+  const int numbers = tasks.numbersIn(s);
+  return (bars > 0 ? bars * kMeasureH + 6 : 0) + (numbers + kNumbersPerRow - 1) / kNumbersPerRow * kNumbersH;
+}
+
+int App::rowHeight(int i) const {
+  return tasks.items[i].placeholder ? 0 : tasks.isHabit(i) ? kHabitH : kRowH;
 }
 
 int App::rowsFrom(int first) const {
@@ -38,7 +43,7 @@ int App::rowsFrom(int first) const {
   int n = 0;
   for (int i = first; i < tasks.count; ++i) {
     const int h = (needsHeading(i, first) ? kSectionH + measuresHeight(i) : 0) +
-                  (tasks.items[i].placeholder ? 0 : kRowH);
+                  rowHeight(i);
     if (y + h > kListBottom) break;
     y += h;
     ++n;
@@ -160,6 +165,12 @@ Effects App::onButton(Button b, uint32_t nowMs) {
         fx.redraw = true;
       } else if (b == Button::Confirm && tasks.items[selected].placeholder) {
         // the measures block: nothing to mark
+      } else if (b == Button::Confirm && tasks.isHabit(selected)) {
+        // A habit is done or not.
+        Task& t = tasks.items[selected];
+        t.done = !t.done;
+        t.started = t.cancelled = false;
+        fx.redraw = fx.save = true;
       } else if (b == Button::Confirm) {
         // Open -> started -> done -> cancelled -> open.
         Task& t = tasks.items[selected];

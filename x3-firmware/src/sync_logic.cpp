@@ -6,9 +6,12 @@
 
 int mergeDoneMarks(TaskList& fresh, const TaskList& local) {
   int carried = 0;
+  // Habits have the same text every day: yesterday's marks are not today's.
+  const bool sameDay = strcmp(fresh.day, local.day) == 0;
   for (int i = 0; i < fresh.count; ++i) {
     Task& t = fresh.items[i];
     if (t.done) continue;  // done on the server stays done
+    if (!sameDay && fresh.isHabit(i)) continue;
     for (int j = 0; j < local.count; ++j) {
       const Task& l = local.items[j];
       if ((l.done || l.cancelled || l.started) && strcmp(l.text, t.text) == 0 && strcmp(l.time, t.time) == 0) {
