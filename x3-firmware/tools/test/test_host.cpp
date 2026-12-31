@@ -508,12 +508,31 @@ static void testWeather() {
   CHECK(many.measureCount == TaskList::kMaxMeasures && TaskList::kMaxMeasures == 16);
 }
 
-static void testSixSections() {
+static void testSectionLimit() {
   TaskList t;
-  const char* f = "## A\n[ ] a\n## B\n[ ] b\n## C\n[ ] c\n## D\n[ ] d\n## E\n[ ] e\n## F\n[ ] f\n## G\n[ ] g\n";
+  const char* f = "## A\n[ ] a\n## B\n[ ] b\n## C\n[ ] c\n## D\n[ ] d\n## E\n[ ] e\n## F\n[ ] f\n## G\n[ ] g\n## H\n[ ] h\n## I\n[ ] i\n";
   t.parse(f, strlen(f));
-  CHECK(t.sectionCount == 6 && strcmp(t.sections[5], "F") == 0);
+  CHECK(t.sectionCount == TaskList::kMaxSections && strcmp(t.sections[7], "H") == 0);
   CHECK(t.items[5].section == 5);
+}
+
+static void testSupplements() {
+  TaskList t;
+  const char* f = "# gun: 2026-12-31\n## Yapılacaklar\n[ ] iş\n## Takviyeler\n[x] 10:00 | Birinci\n[ ] 14:00 | İkinci\n"
+                  "## Beslenme\nolcu: Protein | 80 | - | g\nolcu: Su | 900 | 3000 | ml\nolcu: Kalori | 1 | - | kcal\n"
+                  "olcu: Yağ | 1 | - | g\nolcu: Kafein | 1 | - | mg\nolcu: Karbonhidrat | 1 | - | g\n";
+  t.parse(f, strlen(f));
+  int done, total;
+  t.habitCounts(1, done, total);
+  CHECK(done == 1 && total == 2);
+  CHECK(t.isHabit(1) && strcmp(t.items[1].time, "10:00") == 0);
+  t.sortFinishedLast();
+  CHECK(t.items[1].done && !t.items[2].done);  // the clock order stays
+  CHECK(t.barsIn(2) == 1 && t.numbersIn(2) == 5);
+  CHECK(App::numbersPerRow(4) == 4 && App::numbersPerRow(5) == 3 && App::numberRows(5) == 2 && App::numberRows(0) == 0);
+  App a;
+  a.tasks = t;
+  CHECK(a.measuresHeight(3) == App::kMeasureH + 6 + 2 * App::kNumbersH);
 }
 
 static void testMeasures() {
@@ -908,7 +927,8 @@ int main() {
   testCancel();
   testSortFinished();
   testMeasures();
-  testSixSections();
+  testSectionLimit();
+  testSupplements();
   testWeather();
   testHabitsAndNutrition();
   testMeasuresOnlySection();

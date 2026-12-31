@@ -29,7 +29,11 @@ int TaskList::barsIn(int sec) const {
   return n;
 }
 
-bool TaskList::isHabitSection(int s) const { return s >= 0 && strcmp(sections[s], "Alışkanlıklar") == 0; }
+// Sections ticked every day: habits and supplements. They keep the file's order
+// and stay out of the day's task count.
+bool TaskList::isHabitSection(int s) const {
+  return s >= 0 && (strcmp(sections[s], "Alışkanlıklar") == 0 || strcmp(sections[s], "Takviyeler") == 0);
+}
 
 void TaskList::habitCounts(int s, int& done, int& total) const {
   done = total = 0;

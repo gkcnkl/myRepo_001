@@ -441,7 +441,7 @@ void measureBar(Adafruit_GFX& g, const Measure& m, int16_t y) {
 // Measures without a goal: serif numbers side by side, the name under each.
 void numberRow(Adafruit_GFX& g, const TaskList& t, int section, int16_t y) {
   const int n = t.numbersIn(section);
-  const int perRow = n < App::kNumbersPerRow ? n : App::kNumbersPerRow;
+  const int perRow = App::numbersPerRow(n);
   const int16_t cellW = (kW - 2 * kM) / perRow;
   int k = 0;
   for (int m = 0; m < t.measureCount; ++m) {
@@ -552,7 +552,7 @@ void drawList(Adafruit_GFX& g, const App& app, bool sleeping) {
         if (t.barsIn(task.section) > 0) y += 6;
         if (t.numbersIn(task.section) > 0) {
           numberRow(g, t, task.section, y);
-          y += (t.numbersIn(task.section) + App::kNumbersPerRow - 1) / App::kNumbersPerRow * App::kNumbersH;
+          y += App::numberRows(t.numbersIn(task.section)) * App::kNumbersH;
         }
       }
     }

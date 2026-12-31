@@ -68,7 +68,7 @@ struct Weather {
 struct TaskList {
   static constexpr int kMax = 40;
   static constexpr int kMaxIndicators = 3;
-  static constexpr int kMaxSections = 6;
+  static constexpr int kMaxSections = 8;
   static constexpr int kMaxMeasures = 16;
 
   char day[12] = "";  // "2026-12-31", "" when the file does not say

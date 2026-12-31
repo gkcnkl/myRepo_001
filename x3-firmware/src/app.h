@@ -42,7 +42,9 @@ struct App {
   static constexpr int kMeasureH = 30;  // one horizontal bar under a heading
   static constexpr int kHabitH = 35;    // a habit row: tighter than a task
   static constexpr int kNumbersH = 62;  // a row of plain numbers (measures without a goal)
-  static constexpr int kNumbersPerRow = 4;
+  // Numbers side by side: up to four in one row, five or six as rows of three.
+  static constexpr int numbersPerRow(int n) { return n <= 0 ? 1 : n <= 4 ? n : n <= 6 ? 3 : 4; }
+  static constexpr int numberRows(int n) { return (n + numbersPerRow(n) - 1) / numbersPerRow(n); }
 
   TaskList tasks;
   Screen screen = Screen::List;

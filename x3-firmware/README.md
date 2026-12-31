@@ -111,7 +111,7 @@ Ev Wi-Fi şifresi gerekmez. GERİ ile ya da 10 dakika kullanılmazsa kapanır.
 ## brifing.txt
 
 SD kartın kök dizininde, UTF-8 (yoksa eski adı `gorevler.txt` okunur; ikisi de
-yoksa örnek dosya oluşturulur). En fazla 30 görev, 3 gösterge, 4 bölüm:
+yoksa örnek dosya oluşturulur). En fazla 40 görev, 16 ölçü, 3 gösterge, 8 bölüm:
 
 ```
 # Bu satır yorum
@@ -130,7 +130,7 @@ gosterge: Enerji | 70 · dengeli | HRV 40 ms
 - `ust`, `baslik`, `alt`: başlığın üstü, başlık, tarihin yanındaki not.
 - `gosterge`: `etiket | değer | ayrıntı` (ayrıntı isteğe bağlı).
 - `olcu`: `ad | değer | hedef | birim`, başlığın altında çubuk çizilir. Hedef `-` ise yalnız sayı yazılır (ör. `olcu: Kalori | 1800 | - | kcal`); değer `-` ise veri yoktur. En çok 16.
-- `## Alışkanlıklar` altındaki satırlar alışkanlıktır: yapıldı ya da yapılmadı, üstteki görev sayısına girmez, kendi sayısı başlıkta yazar.
+- `## Alışkanlıklar` ve `## Takviyeler` altındaki satırlar her gün işaretlenir: yapıldı ya da yapılmadı, üstteki görev sayısına girmez, kendi sayısı başlıkta yazar.
 - `# gun: 2026-12-31`: dosyanın günü. Alışkanlık işaretleri başka güne taşınmaz.
 - `## Ad`: bölüm başlığı; `[x]` tamamlanmış, `[ ]` açık; `saat | metin`
   saat sütununa yazılır.
@@ -154,17 +154,17 @@ biçim anlaşılmamıştır (`2026-11-10 15:30` biçimi de kabul edilir).
 
 **Güncelleme** (cihazda zaten bu yazılım varsa): yalnız uygulamayı yazar;
 eşitleme ayarları, Wi-Fi şifreleri ve okuma ayarları (NVS, 0x9000) korunur.
-`release/x3-bugun-v0.26.0-guncelleme.bin` dosyasını esptool klasörüne kopyala:
+`release/x3-bugun-v0.27.0-guncelleme.bin` dosyasını esptool klasörüne kopyala:
 
 ```
-.\esptool --port COM14 --baud 921600 write-flash 0x10000 x3-bugun-v0.26.0-guncelleme.bin
+.\esptool --port COM14 --baud 921600 write-flash 0x10000 x3-bugun-v0.27.0-guncelleme.bin
 ```
 
 **İlk kurulum** (orijinal yazılımdan geçerken): tek parça imaj 0x0'dan yazılır
 ve NVS'yi de siler, ayarlar yeniden girilir.
 
 ```
-.\esptool --port COM14 --baud 921600 write-flash 0 x3-bugun-v0.26.0-ilk-kurulum.bin
+.\esptool --port COM14 --baud 921600 write-flash 0 x3-bugun-v0.27.0-ilk-kurulum.bin
 ```
 
 ## Fabrika firmware'ine dönüş
