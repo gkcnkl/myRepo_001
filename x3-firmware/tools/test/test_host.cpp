@@ -143,6 +143,11 @@ static void testUtf8() {
   CHECK(memcmp(out, want2, sizeof want2) == 0);
   utf8ToFont("a€b", out, sizeof out);
   CHECK(strcmp(out, "a?b") == 0);
+  // Emoji are left out with their space (the fonts have none).
+  utf8ToFont("💵 Maaş", out, sizeof out);
+  CHECK(strcmp(out, "Maa\x89") == 0);
+  utf8ToFont("Kahve ☕️ molası 🎬", out, sizeof out);
+  CHECK(strcmp(out, "Kahve molas\x85 ") == 0);
   utf8ToFont("abcdef", out, 4);
   CHECK(strcmp(out, "abc") == 0);
 }

@@ -18,6 +18,12 @@ char mapCodepoint(uint32_t cp) {
   return '?';
 }
 
+// Emoji, dingbats and their joiners: the fonts have none, so they are left out.
+bool isPictograph(uint32_t cp) {
+  return cp >= 0x1F000 || (cp >= 0x2600 && cp <= 0x27BF) || (cp >= 0x2B00 && cp <= 0x2BFF) || cp == 0xFE0F ||
+         cp == 0x200D;
+}
+
 }  // namespace
 
 void utf8ToFont(const char* in, char* out, size_t outSize) {
@@ -37,6 +43,11 @@ void utf8ToFont(const char* in, char* out, size_t outSize) {
     for (int i = 0; i < extra; ++i) {
       if ((*p & 0xC0) != 0x80) { ok = false; break; }
       cp = (cp << 6) | (*p++ & 0x3F);
+    }
+    if (ok && isPictograph(cp)) {
+      // Its space goes too, unless it separates two words.
+      if ((o == 0 || out[o - 1] == ' ') && *p == ' ') ++p;
+      continue;
     }
     out[o++] = ok ? mapCodepoint(cp) : '?';
   }
