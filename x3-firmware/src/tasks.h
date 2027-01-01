@@ -92,6 +92,9 @@ struct TaskList {
   // Is section `s` the habit list? Its rows are not part of the task total.
   bool isHabitSection(int s) const;
   bool isHabit(int i) const { return isHabitSection(items[i].section) && !items[i].placeholder; }
+  // "Borç" is drawn larger than the other bars.
+  static bool isDebt(const Measure& m);
+  int debtsIn(int s) const;
   void habitCounts(int s, int& done, int& total) const;
 
   int doneCount() const;
@@ -107,6 +110,12 @@ struct TaskList {
   // truncating at bufSize-1.
   size_t serialize(char* buf, size_t bufSize) const;
   void loadSample();
+
+ private:
+  // The Dashboard's order: calendar, tasks, supplements, habits, nutrition,
+  // measures, podcasts. Measures an older file keeps under the habits move to
+  // the last two; sections with other names stay after the calendar.
+  void arrange();
 };
 
 extern const char kSampleTasksFile[];

@@ -508,7 +508,31 @@ static void testWeather() {
   CHECK(many.measureCount == TaskList::kMaxMeasures && TaskList::kMaxMeasures == 16);
 }
 
-static void testSectionLimit() {
+static // A briefing in the older layout: measures under the habits, tasks first.
+void testArrange() {
+  TaskList t;
+  const char* f =
+      "olcu: Önce | 1 | 2 | x\n## Yapılacaklar\n[ ] İş\n[x] İki\n## Mesajlar\n[ ] Ara\n## Takvim\n[ ] 20:15 | Kurs\n## Alışkanlıklar\n"
+      "olcu: Uyku | 400 | 420 | süre\nolcu: Su | - | 2500 | ml\nolcu: Borç | 900 | 1000 | ₺\n[ ] Günce\n## Dinlenecekler\n[ ] P: B\n";
+  t.parse(f, strlen(f));
+  const char* want[] = {"Takvim", "Yapılacaklar", "Mesajlar", "Alışkanlıklar", "Beslenme", "Ölçüler", "Dinlenecekler"};
+  CHECK(t.sectionCount == 7);
+  for (int i = 0; i < 7; ++i) CHECK(strcmp(t.sections[i], want[i]) == 0 || (i == 1 && strcmp(t.sections[1], "Mesajlar") == 0) || (i == 2 && strcmp(t.sections[2], "Yapılacaklar") == 0));
+  CHECK(strcmp(t.items[0].text, "Kurs") == 0);
+  CHECK(t.measuresIn(-1) == 1 && t.measuresIn(3) == 0 && t.measuresIn(4) == 1 && t.measuresIn(5) == 2);
+  CHECK(t.debtsIn(5) == 1 && t.debtsIn(4) == 0);
+  for (int i = 1; i < t.count; ++i) CHECK(t.items[i - 1].section <= t.items[i].section);
+  CHECK(t.activeCount() == 5 && t.doneCount() == 1);
+  char a[2048], b[2048];
+  t.serialize(a, sizeof a);
+  TaskList u;
+  u.parse(a, strlen(a));
+  u.serialize(b, sizeof b);
+  CHECK(strcmp(a, b) == 0);
+  CHECK(strstr(a, "## Ölçüler\nolcu: Uyku | 400 | 420 | süre\nolcu: Borç | 900 | 1000 | ₺\n") != nullptr);
+}
+
+void testSectionLimit() {
   TaskList t;
   const char* f = "## A\n[ ] a\n## B\n[ ] b\n## C\n[ ] c\n## D\n[ ] d\n## E\n[ ] e\n## F\n[ ] f\n## G\n[ ] g\n## H\n[ ] h\n## I\n[ ] i\n";
   t.parse(f, strlen(f));
@@ -541,15 +565,16 @@ static void testMeasures() {
                   "olcu: Bozuk | 5\nolcu: Hedefsiz | 5 | 0 | x\n[ ] Sağlık: rutin haftası\n";
   t.parse(f, strlen(f));
   CHECK(t.measureCount == 3);
-  CHECK(t.measures[0].section == -1 && t.measuresIn(0) == 2);
+  CHECK(t.measures[0].section == -1 && t.measuresIn(0) == 0 && t.measuresIn(1) == 1 && t.measuresIn(2) == 1);
   CHECK(t.measures[1].value == -1 && t.measures[1].goal == 2500 && strcmp(t.measures[1].unit, "ml") == 0);
   CHECK(t.measures[2].value == 3728 && strcmp(t.measures[2].label, "Adım") == 0);
   char out[512];
   t.serialize(out, sizeof out);
-  CHECK(strstr(out, "## Alışkanlıklar\nolcu: Su | - | 2500 | ml\nolcu: Adım | 3728 | 10000 | adım\n[ ] Sağlık") != nullptr);
+  CHECK(strstr(out, "## Alışkanlıklar\n[ ] Sağlık") != nullptr);
+  CHECK(strstr(out, "## Beslenme\nolcu: Su | - | 2500 | ml\n") && strstr(out, "## Ölçüler\nolcu: Adım | 3728 | 10000 | adım\n"));
   App a;
   a.tasks = t;
-  CHECK(a.measuresHeight(0) == 2 * App::kMeasureH + 6);
+  CHECK(a.measuresHeight(0) == 0 && a.measuresHeight(1) == App::kMeasureH + 6);
   char txt[48];
   measureText(t.measures[2], txt, sizeof txt);
   CHECK(strcmp(txt, "3.728 / 10.000 adım") == 0);
@@ -611,13 +636,13 @@ static void testHabitsAndNutrition() {
 
 static void testMeasuresOnlySection() {
   TaskList t;
-  const char* f = "## Günün akışı\n[ ] 09:00 | Toplantı\n## Alışkanlıklar\nolcu: Uyku | 410 | 420 | dk\nolcu: Adım | 5 | 10 | adım\n";
+  const char* f = "## Günün akışı\n[ ] 09:00 | Toplantı\n## Ölçüler\nolcu: Uyku | 410 | 420 | dk\nolcu: Adım | 5 | 10 | adım\n";
   t.parse(f, strlen(f));
   CHECK(t.count == 2 && t.items[1].placeholder && t.items[1].section == 1);
   CHECK(t.activeCount() == 1 && t.doneCount() == 0);
   char out[512];
   t.serialize(out, sizeof out);
-  CHECK(strstr(out, "## Alışkanlıklar\nolcu: Uyku | 410 | 420 | dk\nolcu: Adım | 5 | 10 | adım\n") != nullptr);
+  CHECK(strstr(out, "## Ölçüler\nolcu: Uyku | 410 | 420 | dk\nolcu: Adım | 5 | 10 | adım\n") != nullptr);
   CHECK(strstr(out, "[ ] \n") == nullptr);  // no empty task line
   App a;
   a.tasks = t;
@@ -927,6 +952,7 @@ int main() {
   testCancel();
   testSortFinished();
   testMeasures();
+  testArrange();
   testSectionLimit();
   testSupplements();
   testWeather();

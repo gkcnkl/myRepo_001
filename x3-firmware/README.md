@@ -127,10 +127,11 @@ gosterge: Enerji | 70 · dengeli | HRV 40 ms
 [ ] Toplantıya hazırlan
 ```
 
-- `ust`, `baslik`, `alt`: başlığın üstü, başlık, tarihin yanındaki not.
+- `baslik`, `alt`: başlık, tarihin yanındaki not. `ust` okunur ama ekranda gösterilmez.
 - `gosterge`: `etiket | değer | ayrıntı` (ayrıntı isteğe bağlı).
 - `olcu`: `ad | değer | hedef | birim`, başlığın altında çubuk çizilir. Hedef `-` ise yalnız sayı yazılır (ör. `olcu: Kalori | 1800 | - | kcal`); değer `-` ise veri yoktur. En çok 16.
 - `## Alışkanlıklar` ve `## Takviyeler` altındaki satırlar her gün işaretlenir: yapıldı ya da yapılmadı, üstteki görev sayısına girmez, kendi sayısı başlıkta yazar.
+- Bölümler hangi sırayla yazılırsa yazılsın şöyle dizilir: Takvim, diğer bölümler, Yapılacaklar, Takviyeler, Alışkanlıklar, Beslenme, Ölçüler, Dinlenecekler. `olcu: Borç` büyük sayı ve tam genişlikte çubukla çizilir.
 - `# gun: 2026-12-31`: dosyanın günü. Alışkanlık işaretleri başka güne taşınmaz.
 - `## Ad`: bölüm başlığı; `[x]` tamamlanmış, `[ ]` açık; `saat | metin`
   saat sütununa yazılır.
@@ -154,17 +155,17 @@ biçim anlaşılmamıştır (`2026-11-10 15:30` biçimi de kabul edilir).
 
 **Güncelleme** (cihazda zaten bu yazılım varsa): yalnız uygulamayı yazar;
 eşitleme ayarları, Wi-Fi şifreleri ve okuma ayarları (NVS, 0x9000) korunur.
-`release/x3-bugun-v0.27.0-guncelleme.bin` dosyasını esptool klasörüne kopyala:
+`release/x3-bugun-v0.28.0-guncelleme.bin` dosyasını esptool klasörüne kopyala:
 
 ```
-.\esptool --port COM14 --baud 921600 write-flash 0x10000 x3-bugun-v0.27.0-guncelleme.bin
+.\esptool --port COM14 --baud 921600 write-flash 0x10000 x3-bugun-v0.28.0-guncelleme.bin
 ```
 
 **İlk kurulum** (orijinal yazılımdan geçerken): tek parça imaj 0x0'dan yazılır
 ve NVS'yi de siler, ayarlar yeniden girilir.
 
 ```
-.\esptool --port COM14 --baud 921600 write-flash 0 x3-bugun-v0.27.0-ilk-kurulum.bin
+.\esptool --port COM14 --baud 921600 write-flash 0 x3-bugun-v0.28.0-ilk-kurulum.bin
 ```
 
 ## Fabrika firmware'ine dönüş

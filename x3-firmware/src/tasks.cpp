@@ -29,6 +29,14 @@ int TaskList::barsIn(int sec) const {
   return n;
 }
 
+bool TaskList::isDebt(const Measure& m) { return strcmp(m.label, "Borç") == 0 && m.value >= 0 && m.goal > 0; }
+
+int TaskList::debtsIn(int sec) const {
+  int n = 0;
+  for (int i = 0; i < measureCount; ++i) n += measures[i].section == sec && isDebt(measures[i]) ? 1 : 0;
+  return n;
+}
+
 // Sections ticked every day: habits and supplements. They keep the file's order
 // and stay out of the day's task count.
 bool TaskList::isHabitSection(int s) const {
@@ -178,6 +186,63 @@ void TaskList::sortFinishedLast() {
   }
 }
 
+void TaskList::arrange() {
+  static const char* const kOrder[] = {"Takvim", "Yapılacaklar", "Takviyeler", "Alışkanlıklar", "Beslenme", "Ölçüler",
+                                       "Dinlenecekler"};
+  static const char* const kFood[] = {"Protein", "Su", "Kalori", "Karbonhidrat", "Yağ", "Lif", "Kafein"};
+  auto find = [&](const char* name) {
+    for (int s = 0; s < sectionCount; ++s)
+      if (strcmp(sections[s], name) == 0) return s;
+    if (sectionCount >= kMaxSections) return -1;
+    strcpy(sections[sectionCount], name);
+    return sectionCount++;
+  };
+  for (int m = 0; m < measureCount; ++m) {
+    const int s = measures[m].section;
+    if (s < 0 || strcmp(sections[s], "Alışkanlıklar") != 0) continue;
+    bool food = false;
+    for (const char* f : kFood) food |= strcmp(measures[m].label, f) == 0;
+    const int to = find(food ? "Beslenme" : "Ölçüler");
+    if (to >= 0) measures[m].section = static_cast<int8_t>(to);
+  }
+  auto rank = [&](int s) {
+    for (int k = 0; k < 7; ++k)
+      if (strcmp(sections[s], kOrder[k]) == 0) return k * 2;
+    return 1;
+  };
+  int order[kMaxSections], place[kMaxSections];
+  for (int s = 0; s < sectionCount; ++s) {  // stable insertion by rank
+    int j = s;
+    while (j > 0 && rank(order[j - 1]) > rank(s)) { order[j] = order[j - 1]; --j; }
+    order[j] = s;
+  }
+  bool same = true;
+  for (int k = 0; k < sectionCount; ++k) place[order[k]] = k, same &= order[k] == k;
+  if (same) return;
+  for (int k = 0; k < sectionCount; ++k) {  // permute the names in place
+    while (order[k] != k) {
+      const int from = order[k];
+      char t[sizeof sections[0]];
+      memcpy(t, sections[k], sizeof t);
+      memcpy(sections[k], sections[from], sizeof t);
+      memcpy(sections[from], t, sizeof t);
+      for (int q = k + 1; q < sectionCount; ++q)
+        if (order[q] == k) { order[q] = from; break; }
+      order[k] = k;
+    }
+  }
+  for (int i = 0; i < measureCount; ++i)
+    if (measures[i].section >= 0) measures[i].section = static_cast<int8_t>(place[measures[i].section]);
+  for (int i = 0; i < count; ++i)
+    if (items[i].section >= 0) items[i].section = static_cast<int8_t>(place[items[i].section]);
+  for (int i = 1; i < count; ++i) {  // stable: rows keep their order inside a section
+    const Task moving = items[i];
+    int j = i;
+    while (j > 0 && items[j - 1].section > moving.section) { items[j] = items[j - 1]; --j; }
+    items[j] = moving;
+  }
+}
+
 void TaskList::parse(const char* data, size_t len) {
   count = 0;
   indicatorCount = 0;
@@ -311,6 +376,7 @@ void TaskList::parse(const char* data, size_t len) {
       copyText(t.text, sizeof t.text, line, n);
     }
   }
+  arrange();
   // A section that has measures but no tasks still needs a row to hang its
   // heading and bars on: add a placeholder where the section stands.
   for (int sec = 0; sec < sectionCount && count < kMax; ++sec) {

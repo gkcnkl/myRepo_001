@@ -31,7 +31,7 @@ int App::measuresHeight(int i) const {
   if (s < 0 || (i > 0 && tasks.items[i - 1].section == s)) return 0;
   const int bars = tasks.barsIn(s);
   const int numbers = tasks.numbersIn(s);
-  return (bars > 0 ? bars * kMeasureH + 6 : 0) + numberRows(numbers) * kNumbersH;
+  return (bars > 0 ? bars * kMeasureH + tasks.debtsIn(s) * kDebtExtraH + 6 : 0) + numberRows(numbers) * kNumbersH;
 }
 
 int App::rowHeight(int i) const {

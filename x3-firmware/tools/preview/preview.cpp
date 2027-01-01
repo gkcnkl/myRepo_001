@@ -46,11 +46,11 @@ int main(int argc, char** argv) {
     app.tasks.items[2].done = true;
   }
   app.selected = 1;
-  strcpy(app.dateText, "Salı, 10 Kasım");
+  strcpy(app.dateText, "Cuma, 1 Ocak");
   strcpy(app.timeText, "22:47");
   app.nowMin = 9600u * 1440 + 10 * 60 + 30;  // 10:30
   app.lastSyncMin = app.nowMin - 46;        // synced 09:44
-  strcpy(app.longDateText, "10 Kasım 2026, Salı");
+  strcpy(app.longDateText, "1 Ocak 2027, Cuma");
   app.batteryPercent = 84;
 
   { Canvas c; ui::drawList(c, app, false); c.save(out, "1-list"); }
