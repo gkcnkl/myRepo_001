@@ -26,7 +26,7 @@ final class DayView extends View {
   static final String[] KINDS = {"Kitap", "Podcast", "Şarkı", "Bülten"};
   /** One line of the week's receipt: "title - author", "show - episode", "song - artist" or "title - blog". */
   static final class Entry {
-    final String day, kind, text; final int times;
+    final String day, kind, text; final int times; int stands = 1;   // stands: how many a line counts for
     Entry(String day, String kind, String a, String b, int times) { this.day = day; this.kind = kind; text = clean(b.isEmpty() ? a : a + " - " + b); this.times = times; }
   }
   private static final class Link { final String name, sub, url, icon; Link(String n, String s, String u, String i) { name = n; sub = s; url = u; icon = i; } }
@@ -602,7 +602,7 @@ final class DayView extends View {
   private void receipt(Canvas c, float w, float m) {
     float l = 24 * d, r = w - 24 * d, in = l + 18 * d, out = r - 18 * d, y0 = 62 * d, room = getHeight() - 58 * d - 16 * d - y0;
     TextPaint p = new TextPaint(sans); p.setTextSize(14.5f * d);
-    List<Entry> all = ofWeek(); Map<String, Integer> sum = new LinkedHashMap<>(); for (Entry e : all) sum.merge(e.kind, 1, Integer::sum);
+    List<Entry> all = ofWeek(); Map<String, Integer> sum = new LinkedHashMap<>(); for (Entry e : all) sum.merge(e.kind, e.stands, Integer::sum);
     float foot = (Math.max(1, sum.size()) * 22 + 84) * d, y = 88 * d; String kind = "";
     List<List<Object>> strips = new ArrayList<>(); List<Object> cur = new ArrayList<>(); strips.add(cur); float[] ends = new float[all.size() + 2];
     for (Entry e : all) {

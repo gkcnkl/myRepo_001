@@ -174,6 +174,12 @@ public class BugunTest {
     assertEquals("Günce0, Mine · 10:000, Yeni1, Mine · 20:000, Kalan 11, ", o.toString()); assertEquals("immun", Icons.lower("Immun")); assertFalse(Icons.forName("Adım").isEmpty());
   }
 
+  @Test public void theWeeksSongsReachTheReceipt() throws Exception {
+    Store s = new Store(Files.createTempDirectory("s").toFile());
+    Store.write(new File(s.dir, "sarkilar.txt"), "# not\n2026-12-28\tA | x\tB\t43\t1\n2026-12-28\tve 3 şarkı daha\t\t1\t3\nbozuk\n2026-12-28\tC\tD\t?\t1\n".getBytes("UTF-8"));
+    List<DayView.Entry> e = s.entries(new ArrayList<>()); assertEquals(2, e.size()); assertEquals("A | x - B", e.get(0).text); assertEquals("Şarkı", e.get(0).kind); assertEquals(43, e.get(0).times); assertEquals("ve 3 şarkı daha", e.get(1).text); assertEquals(3, e.get(1).stands);
+  }
+
   @Test public void theAppOpensAndItsDayPageAndWeekShareTheirMarks() throws Exception {
     DayView.testFonts = new File("src/main/assets"); Application a = RuntimeEnvironment.getApplication(); Store s = new Store(a.getFilesDir());
     Store.write(new File(s.dir, "brifing.txt"), "# gun: 2027-01-01\n## Yapılacaklar\n[ ] İş\n## Dinlenecekler\n[ ] P: B\n".getBytes("UTF-8")); Store.write(new File(s.dir, "aliskanlik.txt"), "Alışkanlıklar | Günce | 5 | 0 | |\n".getBytes("UTF-8"));

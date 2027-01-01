@@ -34,7 +34,7 @@ test {
   ['kitaplar', 'kapaklar', 'fis', 'ikonlar', 'ilk', 'defter', 'depo'].each { systemProperty it, System.getProperty(it, '') }
   testLogging { exceptionFormat 'full' }
 }
-def ver = '0.2.0', code = '2'
+def ver = '0.3.0', code = '3'
 tasks.register('apk') {
   dependsOn 'classes'
   doLast {

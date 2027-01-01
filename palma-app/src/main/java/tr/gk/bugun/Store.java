@@ -11,7 +11,7 @@ import org.json.*;
  * aliskanlik.txt: "group | name | weekly goal | weekday, 0 = every day | time | yyyy-MM-dd,yyyy-MM-dd". kitapraf.txt: "shelf|title|author|date|percent|colour|ink|width|height|cover".
  */
 final class Store {
-  static final String[] FILES = {"brifing.txt", "cihaz.txt", "dinlendi.txt", "defter.txt", "ikonlar.txt", "aliskanlik.txt", "kitapraf.txt"};
+  static final String[] FILES = {"brifing.txt", "cihaz.txt", "dinlendi.txt", "defter.txt", "ikonlar.txt", "aliskanlik.txt", "kitapraf.txt", "sarkilar.txt"};
   final File dir; private final File own; private JSONObject o;
 
   Store(File root) {
@@ -96,7 +96,12 @@ final class Store {
     for (String key : keys(r)) { JSONObject x = r.optJSONObject(key); if (x != null && x.optInt("p") >= 100) l.put(x.optString("a"), new DayView.Entry(x.optString("t").substring(0, 10), x.optString("k"), x.optString("a"), x.optString("b"), 1)); }
     for (String line : text("dinlendi.txt").split("\n")) { String[] p = line.split(" \\| ", 2); if (p.length == 2 && !line.startsWith("#")) podcast(l, p[1].trim(), p[0].trim()); }
     JSONObject h = part("dinlendi"); for (String k : keys(h)) podcast(l, k, h.optString(k));
-    return new ArrayList<>(l.values());
+    List<DayView.Entry> all = new ArrayList<>(l.values());
+    for (String line : text("sarkilar.txt").split("\n")) {   // monday, song, artist, times, how many songs the line stands for
+      String[] x = line.split("\t", -1); if (line.startsWith("#") || x.length < 5) continue;
+      try { DayView.Entry e = new DayView.Entry(x[0], "Şarkı", x[1], x[2], Integer.parseInt(x[3].trim())); e.stands = Integer.parseInt(x[4].trim()); all.add(e); } catch (NumberFormatException e) { /* skip */ }
+    }
+    return all;
   }
   private static void podcast(Map<String, DayView.Entry> l, String t, String day) { int c = t.indexOf(": "); l.put(t, new DayView.Entry(day, "Podcast", c > 0 ? t.substring(0, c) : t, c > 0 ? t.substring(c + 2) : "", 1)); }
 
