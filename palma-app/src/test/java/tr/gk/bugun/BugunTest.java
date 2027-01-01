@@ -46,7 +46,7 @@ public class BugunTest {
     v.host = new DayView.Host() {
       public void toggled(Briefing.Section s, Briefing.Row r, boolean c) { got.add(r.text + c); }
       public void sync() { got.add("sync"); } public void settings() { got.add("settings"); }
-      public void read(DayView.Book b) { got.add("read " + b.title); } public void finished(DayView.Book b) { got.add("finished " + b.title); } public void listen(DayView.Book b) { got.add("listen " + b.title); } public void web(String u) { got.add(u); }
+      public void read(DayView.Book b) { got.add("read " + b.title); } public void finished(DayView.Book b) { got.add("finished " + b.title); } public void listen(DayView.Book b) { got.add("listen " + b.title); } public void voice(String w) { got.add(w); } public void web(String u) { got.add(u); }
       public void habit(DayView.Habit h, String day) { got.add(h.name + day); }
     };
     v.draw(new Canvas(Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888)));
@@ -80,6 +80,15 @@ public class BugunTest {
     assertEquals(Arrays.asList("read Bir", "listen Bir", "finished Bir", "read İki"), got);
   }
 
+  @Test public void theVoiceMovesThePageAndMarksTheLetterReadOnceAtTheEnd() {
+    DayView v = view(F); List<String> got = new ArrayList<>(); v.host = host(got); DayView.Book k = new DayView.Book("Bültenler", "Bir", "G", "1 Ocak", 0);
+    StringBuilder s = new StringBuilder(); for (int i = 0; i < 300; i++) s.append("Cümle sırası ").append(i).append(". "); String t = s.toString().trim(); int n = t.length();
+    v.tab(3); v.read(k, t); v.draw(canvas()); v.tap(300, 1600, false); v.speaking(true);
+    v.mark(0, 15, 0, 5); v.draw(canvas()); assertEquals(0, k.percent); int half = t.indexOf("Cümle sırası 150"); v.mark(half, half + 17, half, half + 5); v.draw(canvas()); assertEquals(49, k.percent);
+    v.mark(n - 17, n, n - 4, n); v.draw(canvas()); v.mark(n - 17, n, n - 4, n); v.tap(300, 1600, false); v.tap(60, 50, false);
+    assertEquals(Arrays.asList("oku", "finished Bir", "dur", "dur"), got); assertEquals(100, k.percent);
+  }
+
   @Test public void theReceiptHoldsOneWeekAndNothingFallsOffALongOne() throws Exception {
     DayView v = view(F); Calendar c = Calendar.getInstance(); c.set(2027, Calendar.JANUARY, 7); v.habits(new ArrayList<>(), c); v.host = host(new ArrayList<>());
     List<DayView.Entry> l = new ArrayList<>();
@@ -92,10 +101,12 @@ public class BugunTest {
     v.tap(300, 50, false); v.draw(canvas()); assertEquals(1, ((List<?>) m.invoke(v)).size()); assertEquals(1, n.get(v));
   }
 
+  private static Bitmap canvasMap() { return Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888); }
   private static Canvas canvas() { return new Canvas(Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888)); }
   private static DayView.Host host(List<String> got) {
     return (DayView.Host) java.lang.reflect.Proxy.newProxyInstance(BugunTest.class.getClassLoader(), new Class<?>[] {DayView.Host.class}, (p, m, a) -> {
-      got.add(a[0] instanceof DayView.Habit ? ((DayView.Habit) a[0]).name + " " + a[1] : m.getName() + " " + ((DayView.Book) a[0]).title); return null; });
+      if (m.getName().equals("finished")) ((DayView.Book) a[0]).percent = 100;
+      got.add(a[0] instanceof String ? (String) a[0] : a[0] instanceof DayView.Habit ? ((DayView.Habit) a[0]).name + " " + a[1] : m.getName() + " " + ((DayView.Book) a[0]).title); return null; });
   }
 
   @Test public void emojiNeverReachThePage() { assertEquals("Maaş · ₺ 5", DayView.clean("\uD83D\uDCB5 Maaş · ₺ 5")); }
@@ -133,6 +144,10 @@ public class BugunTest {
       if (i == 2) v.turn(1); else if (i == 1) v.receipt(true); else v.open(taken);
       Bitmap bmp = Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888); v.draw(new Canvas(bmp)); save(bmp, new File(out, "palma-3-x" + i + ".png"));
     }
+    String t = "Bu sayfa bir örnek metindir. Bülten açıldığında yazısı burada sayfa sayfa durur, parmağını sağa ya da sola dokundurunca sayfa değişir.\n\nSesli okuma başlayınca okunan cümle açık lila olur, o anda söylenen kelime ise siyah zeminde beyaz yazılır. Göz, sesi kaybetmeden metni izler.\n\nSayfanın sonuna gelince yeni sayfa kendiliğinden açılır. Duraklatınca yer tutulur, sonra kaldığı cümleden sürer.\n\nAlttaki çizgi bültenin ne kadarının okunduğunu gösterir. Yüzde yüze ulaşınca bülten okundu olarak işaretlenir ve haftanın fişine yazılır. ";
+    StringBuilder all = new StringBuilder(); for (int i = 0; i < 3; i++) all.append(t).append("\n\n"); String s = all.toString().trim();
+    taken.percent = 0; v.host = host(new ArrayList<>()); v.tab(3); v.read(taken, s); v.speaking(true); int a = s.indexOf("Sesli okuma"), w = s.indexOf("kelime", a); v.mark(a, s.indexOf(". Göz", a) + 1, w, w + 6);
+    Bitmap bmp = canvasMap(); v.draw(new Canvas(bmp)); save(bmp, new File(out, "palma-3-oku.png"));
   }
 
   private static void save(Bitmap b, File f) throws IOException { try (OutputStream o = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.PNG, 100, o); } }

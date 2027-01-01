@@ -16,7 +16,7 @@ final class Icons {
   private static final String[][] WORDS = {           // first match wins
       {"uyku", "ay"}, {"günce", "kalem"}, {"kitap", "kitap"}, {"zone", "kalp"}, {"kardiyo", "kalp"}, {"kuvvet", "halter"},
       {"bakım", "pompa"}, {"harcama", "cuzdan"}, {"oda", "ev"}, {"su", "damla"}, {"enerji", "simsek"}, {"adım", "ayakkabi"}, {"borç", "kart"}, {"döngü", "dongu"},
-      {"protein", "yumurta"}, {"kalori", "alev"}, {"karbonhidrat", "basak"}, {"yağ", "avokado"}, {"kafein", "fincan"}};
+      {"protein", "but"}, {"kalori", "alev"}, {"karbonhidrat", "basak"}, {"yağ", "avokado"}, {"kafein", "fincan"}};
 
   static {
     String s = ""
@@ -49,6 +49,7 @@ final class Icons {
         + "simsek|+M 13.5 3 L 5.5 13.5 L 11 13.5 L 10 21 L 18.5 10 L 12.5 10 Z\n"
         + "ayakkabi|+M 3.5 15.5 L 3.5 7.5 C 5 9.5 7 9.5 8.8 7 C 10.5 10.5 14 12 18 12.3 C 20 12.6 20.8 13.5 20.6 15.5 Z;M 3.5 15.5 L 3.5 18 L 20.6 18 L 20.6 15.5;M 11 11.3 L 12.3 9.6;M 13.5 12.6 L 14.6 10.9\n"
         + "kart|R 3 6 18 12.5 1.5;+R 3 9 18 3 0;M 6 15.5 L 10 15.5\n"
+        + "but|+M 10 14.5 C 6.8 11.3 8.5 4 14.5 3.5 C 19 3.2 21 6 20.5 9.5 C 20 15 13 17.3 10 14.5 Z;M 9.1 13.3 L 6.2 16.2 C 4.8 15.4 3 16.6 3.6 18.2 C 3.9 19 4.6 19.2 5 19.2 C 5 19.9 5.4 20.5 6.1 20.6 C 7.7 20.9 8.6 19.2 7.8 17.9 L 10.7 15;M 15.8 6 C 17.5 6 18.4 7.2 18.2 8.9\n"
         + "yumurta|+M 12 3.5 C 8 3.5 5.5 10 5.5 14 C 5.5 18 8.3 20.5 12 20.5 C 15.7 20.5 18.5 18 18.5 14 C 18.5 10 16 3.5 12 3.5 Z;M 8.5 14 C 8.5 11.5 9.3 9.5 10.3 8\n"
         + "alev|+M 12 3 C 13 7 18 9 18 14.5 C 18 18.3 15.3 21 12 21 C 8.7 21 6 18.3 6 14.5 C 6 12 7.5 10.5 8.5 9 C 9 10.5 9.8 11 10.5 11 C 11.5 9 11 6 12 3 Z;M 12 21 C 9.8 21 9 19 9.3 17.5 C 9.7 16 11.5 15.5 12 13.5 C 13.5 15 14.8 16.5 14.7 18.3 C 14.6 20 13.5 21 12 21 Z\n"
         + "avokado|+M 12 3 C 9.8 3 9.3 5.5 8.6 8 C 8 10 6 11.5 6 14.8 C 6 18.3 8.7 21 12 21 C 15.3 21 18 18.3 18 14.8 C 18 11.5 16 10 15.4 8 C 14.7 5.5 14.2 3 12 3 Z;=O 12 15 2.9\n"

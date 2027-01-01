@@ -8,7 +8,7 @@ import java.util.*;
 
 /** The day page, drawn for colour e-ink: the Sabah Brifingi system (lila only says "done" or "open", mor only warns), whole pages instead of scrolling, no animation. */
 final class DayView extends View {
-  interface Host { void toggled(Briefing.Section s, Briefing.Row r, boolean cancel); void sync(); void settings(); void read(Book b); void finished(Book b); void listen(Book b); void web(String url); void habit(Habit h, String day); }
+  interface Host { void toggled(Briefing.Section s, Briefing.Row r, boolean cancel); void sync(); void settings(); void read(Book b); void finished(Book b); void listen(Book b); void voice(String what); void web(String url); void habit(Habit h, String day); }
   interface Art { Bitmap cover(String show); }
 
   /** A newsletter, a scan or a book: what stands on a shelf. */
@@ -56,6 +56,7 @@ final class DayView extends View {
   private Briefing b; private Calendar date = Calendar.getInstance(); private String status = ""; private int page, tab;
   private List<Habit> habits = new ArrayList<>(); private Calendar today = Calendar.getInstance(), week = Calendar.getInstance();
   private Book open;                        // the item taken off the shelf
+  private Reader reader;                    // the letter being read, on screen or aloud
   private boolean receipt; private int slip, slips = 1;   // the week's receipt, in as many strips as it needs
   private List<Entry> entries = new ArrayList<>();
   private List<Book> books = new ArrayList<>(); private String[][] links = {};
@@ -91,16 +92,22 @@ final class DayView extends View {
   void show(Briefing b, Calendar date, String status) { this.b = b; this.date = date; this.status = status; layoutPages(); invalidate(); }
   void books(List<Book> l) { books = l; layoutPages(); invalidate(); }
   void entries(List<Entry> l) { entries = l; invalidate(); }
-  void open(Book k) { open = k; invalidate(); }
+  void open(Book k) { open = k; reader = null; invalidate(); }
+  void read(Book k, String text) { open = k; reader = new Reader(k, text); invalidate(); }
+  void speaking(boolean on) { if (reader != null) { reader.on = on; invalidate(); } }
+  void rate(float r) { if (reader != null) { reader.rate = r; invalidate(); } }
+  /** The voice is at this word of this sentence (offsets in the text): marked on the page, which turns by itself. At the last word the letter is read. */
+  void mark(int from, int to, int word, int end) { if (reader != null && reader.mark(from, to, word, end)) host.finished(reader.book); invalidate(); }
   void receipt(boolean on) { receipt = on; slip = 0; invalidate(); }
   /** Dashboard pages as {group, name, note, url}, two to a row. */
   void links(String[][] l) { links = l; layoutPages(); invalidate(); }
   void habits(List<Habit> l, Calendar now) { habits = l; today = (Calendar) now.clone(); week = (Calendar) now.clone(); layoutPages(); invalidate(); }
-  void tab(int t) { tab = t; open = null; page = 0; receipt = false; layoutPages(); invalidate(); }
+  void tab(int t) { tab = t; open = null; reader = null; page = 0; receipt = false; layoutPages(); invalidate(); }
   void status(String s) { status = s; invalidate(); }
   int pageCount() { return pages.size(); }
   void turn(int by) {
     if (receipt) { slip = Math.max(0, Math.min(slips - 1, slip + by)); invalidate(); return; }
+    if (reader != null) { reader.page = Math.max(0, Math.min(reader.pages() - 1, reader.page + by)); invalidate(); return; }
     if (open != null) return;
     int p = Math.max(0, Math.min(pages.size() - 1, page + by)); if (p != page) { page = p; invalidate(); } }
 
@@ -252,6 +259,7 @@ final class DayView extends View {
     if (open == null && !receipt) c.drawText(fit(b == null ? "BUGÜN" : b.kicker.toUpperCase(TR), caps, w - 2 * m - caps.measureText(status) - 12 * d), m, 24 * d, caps);
     if (open == null && !receipt) right(c, status, w - m, 24 * d, caps);
     if (receipt) { receipt(c, w, m); tabs(c); return; }
+    if (reader != null) { reader.draw(c, w, m); return; }
     if (open != null) { item(c, w, m); tabs(c); return; }
     if (tab > 0) { listHeader(c, w, m); body(c, w, m); return; }
     String num = String.valueOf(date.get(Calendar.DAY_OF_MONTH));
@@ -512,6 +520,51 @@ final class DayView extends View {
     c.drawText(name, m() + 44 * d, y + 39 * d, serifAt(21)); if (!icon.equals("tik")) right(c, more + "  ›", getWidth() - m(), y + 39 * d, serif); else circle(c, getWidth() - m() - 11 * d, y + 32 * d, open.percent >= 100, false);
   }
 
+  /** A letter in whole pages. The sentence being read aloud is tinted and its word is white on ink, the one change e-ink shows crisply without a full refresh. */
+  private final class Reader {
+    final Book book; final String text; boolean on; float rate = 1; int page, from = -1, to, word, end, top;
+    private StaticLayout t; private final List<Integer> starts = new ArrayList<>();
+    Reader(Book k, String s) { book = k; text = s; }
+
+    private void lay() {
+      if (t != null) return;
+      TextPaint p = new TextPaint(sans); p.setTextSize(18 * d); int w = (int) (getWidth() - 2 * m());
+      t = StaticLayout.Builder.obtain(text, 0, text.length(), p, w).setLineSpacing(0, 1.42f).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE).build();
+      float room = getHeight() - 72 * d - 64 * d; starts.add(0);
+      for (int i = 0; i < t.getLineCount(); i++) if (t.getLineBottom(i) - t.getLineTop(starts.get(starts.size() - 1)) > room) starts.add(i);
+    }
+    int pages() { lay(); return starts.size(); }
+    /** True once, when the voice reaches the end and the letter was not marked as read before. */
+    boolean mark(int a, int b, int w, int e) {
+      lay(); from = a; to = b; word = w; end = e; int l = t.getLineForOffset(w); page = 0;
+      while (page + 1 < starts.size() && starts.get(page + 1) <= l) page++;
+      top = Math.max(top, e); int pc = top >= text.trim().length() ? 100 : Math.min(99, 100 * top / text.length());
+      boolean first = pc == 100 && book.percent < 100; if (!first && pc > book.percent) book.percent = pc;
+      return first;
+    }
+    void draw(Canvas c, float w, float m) {
+      lay(); page = Math.min(page, starts.size() - 1); float h = getHeight();
+      c.drawText("‹  " + fit(book.from.toUpperCase(TR), caps, w * .55f), m, 30 * d, caps); right(c, "‹  " + (page + 1) + " / " + starts.size() + "  ›", w - m, 31 * d, serifAt(18)); rule(c, 44 * d, 2);
+      int a = starts.get(page), z = page + 1 < starts.size() ? starts.get(page + 1) : t.getLineCount(); float y = 60 * d - t.getLineTop(a);
+      c.save(); c.clipRect(0, 56 * d, w, 60 * d + t.getLineTop(z) - t.getLineTop(a)); c.translate(m, y);
+      if (from >= 0) for (int i = Math.max(a, t.getLineForOffset(from)); i < z && i <= t.getLineForOffset(to - 1); i++) box(c, i, Math.max(from, t.getLineStart(i)), Math.min(to, t.getLineVisibleEnd(i)), TINT);
+      t.draw(c);
+      if (from >= 0 && end > word) {
+        int i = t.getLineForOffset(word); RectF o = box(c, i, word, end, INK); c.clipRect(o); int k = t.getPaint().getColor(); t.getPaint().setColor(Color.WHITE); t.draw(c); t.getPaint().setColor(k);
+      }
+      c.restore();
+      float b = h - 72 * d; fill.setColor(SAND); c.drawRect(0, b, w, b + 5 * d, fill); fill.setColor(LILA); c.drawRect(0, b, w * book.percent / 100f, b + 5 * d, fill); c.drawLine(0, b, w, b, line);
+      float u = b + 46 * d; TextPaint f = new TextPaint(bold); f.setTextSize(15 * d);
+      middle(c, "‹", w * .09f, u, serifAt(28)); icon(c, "ses", w * .22f, b + 39 * d, 26); c.drawText(on ? "Duraklat" : from >= 0 ? "Sürdür" : "Sesli oku", w * .22f + 34 * d, u - 1 * d, f); middle(c, "›", w * .65f, u, serifAt(28));
+      middle(c, (rate == 1 ? "1" : String.valueOf(rate).replace('.', ',')) + "×", w * .78f, u - 1 * d, f); right(c, "%" + book.percent, w - m, u - 1 * d, f);
+    }
+    private RectF box(Canvas c, int i, int a, int b, int color) {
+      if (b <= a) return new RectF();
+      float r = b >= t.getLineVisibleEnd(i) ? t.getLineRight(i) : t.getPrimaryHorizontal(b), base = t.getLineBaseline(i);
+      RectF o = new RectF(t.getPrimaryHorizontal(a) - 2 * d, base - 18 * d, r + 2 * d, base + 6 * d); fill.setColor(color); c.drawRect(o, fill); return o;
+    }
+  }
+
   private List<Entry> ofWeek() {
     Calendar a = monday(), z = (Calendar) a.clone(); z.add(Calendar.DATE, 6); List<Entry> l = new ArrayList<>();
     for (String k : KINDS) for (Entry e : entries) if (e.kind.equals(k) && e.day.compareTo(key(a)) >= 0 && e.day.compareTo(key(z)) <= 0) l.add(e);
@@ -652,12 +705,19 @@ final class DayView extends View {
 
   boolean tap(float x, float y, boolean hold) {
     if (host == null) return false;
-    if (y > getHeight() - 58 * d) { if (!hold) tab(tabAt(x)); return true; }
+    if (reader == null && y > getHeight() - 58 * d) { if (!hold) tab(tabAt(x)); return true; }
     if (receipt) {
       if (!hold && y < 48 * d) {
         float q = x / getWidth();
         if (q < .28f) receipt = false; else if (q > .74f) { if (slips > 1) turn(q < .87f ? -1 : 1); } else { boolean back = q < .5f; if (back || !thisWeek()) { week.add(Calendar.DATE, back ? -7 : 7); slip = 0; } }
       } else if (!hold) turn(x < getWidth() / 2f ? -1 : 1);
+      invalidate(); return true;
+    }
+    if (reader != null) {
+      if (hold) return true;
+      if (y < 48 * d) { if (x < getWidth() / 2f) { host.voice("dur"); reader = null; } else turn(x < getWidth() * .87f ? -1 : 1); }
+      else if (y > getHeight() - 72 * d) { float q = x / getWidth(); host.voice(q < .18f ? "geri" : q < .56f ? reader.on ? "dur" : "oku" : q < .74f ? "ileri" : "hiz"); }
+      else turn(x < getWidth() / 2f ? -1 : 1);
       invalidate(); return true;
     }
     if (open != null) {
