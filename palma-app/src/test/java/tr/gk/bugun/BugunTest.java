@@ -47,7 +47,7 @@ public class BugunTest {
       public void toggled(Briefing.Section s, Briefing.Row r, boolean c) { got.add(r.text + c); }
       public void sync() { got.add("sync"); } public void settings() { got.add("settings"); }
       public void read(DayView.Book b) { got.add("read " + b.title); } public void finished(DayView.Book b) { got.add("finished " + b.title); } public void listen(DayView.Book b) { got.add("listen " + b.title); } public void voice(String w) { got.add(w); } public void web(String u) { got.add(u); }
-      public void habit(DayView.Habit h, String day) { got.add(h.name + day); }
+      public void habit(DayView.Habit h, String day) { got.add(h.name + day); } public void drink(int k, int by) { got.add(k + " " + by); }
     };
     v.draw(new Canvas(Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888)));
     v.tap(400, (136 + 36 + 20) * 2, false); v.tap(400, (136 + 36 + 20) * 2, true); v.tap(780, 30, false);
@@ -80,6 +80,12 @@ public class BugunTest {
     assertEquals(Arrays.asList("read Bir", "listen Bir", "finished Bir", "read İki"), got);
   }
 
+  @Test public void aCupIsAddedByATapAndTakenBackByALongPress() {
+    DayView v = view("## Beslenme\nolcu: Protein | 10 | - | g\nolcu: Kafein | 120 | - | mg"); List<String> got = new ArrayList<>(); v.host = host(got); v.draw(canvas());
+    float y = (136 + 36 + 62 + 80) * 2; v.tap(100, y, false); v.tap(780, y, false); v.tap(780, y, true); v.drunk[4] = 1; v.tap(780, y, true);
+    assertEquals(Arrays.asList("drink 0 1", "drink 4 1", "drink 4 -1"), got);
+  }
+
   @Test public void theVoiceMovesThePageAndMarksTheLetterReadOnceAtTheEnd() {
     DayView v = view(F); List<String> got = new ArrayList<>(); v.host = host(got); DayView.Book k = new DayView.Book("Bültenler", "Bir", "G", "1 Ocak", 0);
     StringBuilder s = new StringBuilder(); for (int i = 0; i < 300; i++) s.append("Cümle sırası ").append(i).append(". "); String t = s.toString().trim(); int n = t.length();
@@ -106,7 +112,7 @@ public class BugunTest {
   private static DayView.Host host(List<String> got) {
     return (DayView.Host) java.lang.reflect.Proxy.newProxyInstance(BugunTest.class.getClassLoader(), new Class<?>[] {DayView.Host.class}, (p, m, a) -> {
       if (m.getName().equals("finished")) ((DayView.Book) a[0]).percent = 100;
-      got.add(a[0] instanceof String ? (String) a[0] : a[0] instanceof DayView.Habit ? ((DayView.Habit) a[0]).name + " " + a[1] : m.getName() + " " + ((DayView.Book) a[0]).title); return null; });
+      got.add(a[0] instanceof Integer ? "drink " + a[0] + " " + a[1] : a[0] instanceof String ? (String) a[0] : a[0] instanceof DayView.Habit ? ((DayView.Habit) a[0]).name + " " + a[1] : m.getName() + " " + ((DayView.Book) a[0]).title); return null; });
   }
 
   @Test public void emojiNeverReachThePage() { assertEquals("Maaş · ₺ 5", DayView.clean("\uD83D\uDCB5 Maaş · ₺ 5")); }
@@ -114,6 +120,7 @@ public class BugunTest {
   @Test public void drawsPages() throws Exception {
     String path = System.getProperty("briefing", "");
     DayView v = view(path.isEmpty() ? F : new String(Files.readAllBytes(Paths.get(path)), "UTF-8"));
+    v.drunk[0] = 1; v.drunk[3] = 2;
     File out = new File(System.getProperty("out")); out.mkdirs();
     String lib = System.getProperty("kitaplar", ""); List<DayView.Book> books = new ArrayList<>();
     if (lib.isEmpty()) books.add(new DayView.Book("Bültenler", "Örnek bülten", "Gönderen", "1 Ocak", 40));

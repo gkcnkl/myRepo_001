@@ -8,7 +8,7 @@ import java.util.*;
 
 /** The day page, drawn for colour e-ink: the Sabah Brifingi system (lila only says "done" or "open", mor only warns), whole pages instead of scrolling, no animation. */
 final class DayView extends View {
-  interface Host { void toggled(Briefing.Section s, Briefing.Row r, boolean cancel); void sync(); void settings(); void read(Book b); void finished(Book b); void listen(Book b); void voice(String what); void web(String url); void habit(Habit h, String day); }
+  interface Host { void toggled(Briefing.Section s, Briefing.Row r, boolean cancel); void sync(); void settings(); void read(Book b); void finished(Book b); void listen(Book b); void voice(String what); void web(String url); void habit(Habit h, String day); void drink(int kind, int by); }
   interface Art { Bitmap cover(String show); }
 
   /** A newsletter, a scan or a book: what stands on a shelf. */
@@ -34,7 +34,10 @@ final class DayView extends View {
     Briefing.Section s; Briefing.Row r; int kind; float h; StaticLayout text;
     String head, show; Book book; List<Book> row; Link a, b; Habit habit;
   }
-  private static final int HEAD = 0, ROW = 1, NUMBERS = 2, BARS = 3, EPISODE = 4, SHELF = 5, LINKS = 6, SUMMARY = 7, NOTE = 8, WEEK = 9, HABIT = 10, BREAK = 11;
+  private static final int HEAD = 0, ROW = 1, NUMBERS = 2, BARS = 3, EPISODE = 4, SHELF = 5, LINKS = 6, SUMMARY = 7, NOTE = 8, WEEK = 9, HABIT = 10, BREAK = 11, DRINKS = 12;
+  static final String[] DRINK = {"Filtre kahve", "Sütlü filtre kahve", "Kapuçino", "Latte", "Matcha latte"}; static final int[] CAFFEINE = {140, 120, 70, 70, 70};
+  final int[] drunk = new int[DRINK.length];    // today's cups, by kind
+  private static boolean caffeine(Briefing.Measure x) { return x.label.equals("Kafein"); }
   private static final String[] TABS = {"GÜN", "ALIŞKANLIK", "DİNLE", "RAF", "DEFTER"}, TITLES = {"", "Alışkanlıklar", "Dinlenecekler", "Raf", "Defter"};
   static final String SETTINGS = "ayarlar";
   private static final int INK = 0xFF1A1A1A, MUTED = 0xFF5E5A56, LINE = 0xFFD6D3CE, SAND = 0xFFEFEDE9, LILA = 0xFF7A5BB0, TINT = 0xFFD5C9EC, MOR = 0xFF3E2063;
@@ -116,7 +119,7 @@ final class DayView extends View {
   private float m() { return 22 * d; }
   private float top() { return 136 * d; }
   private float bottom() { return getHeight() - 62 * d; }
-  private static int perRow(int n) { return n <= 4 ? Math.max(n, 1) : n <= 6 ? 3 : 4; }
+  private static int perRow(int n) { return n <= 3 ? Math.max(n, 1) : n == 4 ? 2 : n <= 6 ? 3 : 4; }
 
   private void layoutPages() {
     pages.clear();
@@ -210,10 +213,12 @@ final class DayView extends View {
       if (s.name.equals("Ölçüler") && summary != null) { add(flow, summary, null, SUMMARY, 54 * d); summary = null; }
       add(flow, s, null, HEAD, 36 * d);
       int numbers = 0, bars = 0;
-      for (Briefing.Measure x : s.measures) if (x.value < 0) continue; else if (x.goal > 0) bars++; else numbers++;   // no data, no row
-      if (s.rows.isEmpty() && bars + numbers == 0) { flow.remove(flow.size() - 1); continue; }
+      for (Briefing.Measure x : s.measures) if (x.value < 0 || caffeine(x)) continue; else if (x.goal > 0) bars++; else numbers++;   // no data, no row
+      boolean cups = s.name.equals("Beslenme");
+      if (s.rows.isEmpty() && bars + numbers == 0 && !cups) { flow.remove(flow.size() - 1); continue; }
       if (bars > 0) add(flow, s, null, BARS, bars * 28 * d + 6 * d);
       if (numbers > 0) add(flow, s, null, NUMBERS, (numbers + perRow(numbers) - 1) / perRow(numbers) * 58 * d + 4 * d);
+      if (cups) add(flow, s, null, DRINKS, 142 * d);
       if (bars + numbers > 0) add(flow, s, null, NOTE, 26 * d).head = "Kaynak: brifing, " + new java.text.SimpleDateFormat("d MMM", TR).format(date.getTime());
       for (Briefing.Row r : s.rows) {
         Item it = add(flow, s, r, ROW, 0);
@@ -231,7 +236,7 @@ final class DayView extends View {
       if (it.kind == BREAK) { if (!cur.isEmpty()) pages.add(cur); cur = new ArrayList<>(); y = 0; continue; }
       float need = it.h;
       if (it.kind == HEAD) {                 // start a section here only if all of it or its first three blocks fit
-        for (int k = i + 1, n = 0; k < flow.size() && flow.get(k).kind != HEAD && n < 3; k++, n++) need += flow.get(k).h;
+        for (int k = i + 1, n = 0; k < flow.size() && flow.get(k).kind != HEAD && flow.get(k).kind != DRINKS && n < 3; k++, n++) need += flow.get(k).h;
       }
       if (!cur.isEmpty() && y + need > room) {
         pages.add(cur); cur = new ArrayList<>(); y = 0;
@@ -303,6 +308,7 @@ final class DayView extends View {
         c.drawText(it.head != null ? it.head.toUpperCase(TR) + (it.show != null ? "  ·  " + it.show : "") : it.s.name.toUpperCase(TR) + (it.s.daily() ? "  ·  " + it.s.done() + "/" + it.s.rows.size() : ""), hx, y + 25 * d, caps);
       } else if (it.kind == ROW) row(c, it, y);
       else if (it.kind == SUMMARY) summary(c, it, y);
+      else if (it.kind == DRINKS) drinks(c, it, y);
       else if (it.kind == NOTE) note(c, it.head, y);
       else if (it.kind == WEEK) week(c, it, y);
       else if (it.kind == HABIT) habit(c, it, y);
@@ -659,7 +665,7 @@ final class DayView extends View {
     float m = m(), left = m + 104 * d, right = getWidth() - m - 138 * d;
     sans.setTextSize(13.5f * d);
     for (Briefing.Measure x : s.measures) {
-      if (x.goal == 0 || x.value < 0) continue;
+      if (x.goal == 0 || x.value < 0 || caffeine(x)) continue;
       float cy = y + 14 * d, h = 4 * d; boolean cap = x.label.equals("Harcama"), over = cap && x.value > x.goal;
       icon(c, Icons.forName(x.label), m, cy, 20); c.drawText(fit(x.label, sans, 74 * d), m + 27 * d, cy + 5 * d, sans);
       fill.setColor(LINE); c.drawRect(left, cy - h, right, cy + h, fill);                 // track
@@ -677,11 +683,11 @@ final class DayView extends View {
   }
 
   private void numbers(Canvas c, Briefing.Section s, float y) {
-    int n = 0, k = 0; for (Briefing.Measure x : s.measures) if (x.goal == 0 && x.value >= 0) n++;
+    int n = 0, k = 0; for (Briefing.Measure x : s.measures) if (x.goal == 0 && x.value >= 0 && !caffeine(x)) n++;
     int per = perRow(n); float w = (getWidth() - 2 * m()) / per;
     sans.setTextSize(13 * d);
     for (Briefing.Measure x : s.measures) {
-      if (x.goal > 0 || x.value < 0) continue;
+      if (x.goal > 0 || x.value < 0 || caffeine(x)) continue;
       float l = m() + k % per * w + (k % per > 0 ? 12 * d : 0), t = y + k / per * 58 * d;
       if (k % per > 0) c.drawLine(l - 12 * d, t + 8 * d, l - 12 * d, t + 50 * d, hair);
       c.drawText(Briefing.text(x), l, t + 27 * d, serifAt(20));
@@ -689,6 +695,25 @@ final class DayView extends View {
       k++;
     }
     sans.setTextSize(16 * d);
+  }
+
+  /** Caffeine as the five cups it comes from: tap adds one, a long press takes one back. The briefing's number is what was logged elsewhere. */
+  private void drinks(Canvas c, Item it, float y) {
+    float m = m(), g = 6 * d, w = (getWidth() - 2 * m - 4 * g) / 5; long mg = 0;
+    for (Briefing.Measure x : it.s.measures) if (caffeine(x)) mg += Math.max(0, x.value);
+    for (int i = 0; i < DRINK.length; i++) mg += drunk[i] * CAFFEINE[i];
+    sans.setTextSize(13.5f * d); icon(c, "fincan", m, y + 15 * d, 20); c.drawText("Kafein", m + 27 * d, y + 20 * d, sans); right(c, mg + " / 400 mg", getWidth() - m, y + 20 * d, sans);
+    for (int i = 0; i < DRINK.length; i++) {
+      float l = m + i * (w + g), t = y + 32 * d, b = y + 136 * d; boolean on = drunk[i] > 0;
+      if (on) { fill.setColor(TINT); c.drawRect(l, t, l + w, b, fill); }
+      Paint edge = on ? line : hair; Paint.Style was = edge.getStyle(); edge.setStyle(Paint.Style.STROKE); c.drawRect(l, t, l + w, b, edge); edge.setStyle(was);
+      Icons.draw(c, "i" + (i + 1), l + w / 2 - 21 * d, t + 5 * d, .95f * d, 1.3f * d, INK, TINT, Color.WHITE);
+      middle(c, on ? drunk[i] + " ×" : CAFFEINE[i] + " mg", l + w / 2, t + 72 * d, serifAt(14.5f));
+      sans.setTextSize(11 * d); int cut = DRINK[i].lastIndexOf(' ');
+      if (cut < 0 || sans.measureText(DRINK[i]) <= w - 4 * d) middle(c, DRINK[i], l + w / 2, t + 86 * d, sans);
+      else { middle(c, DRINK[i].substring(0, cut), l + w / 2, t + 86 * d, sans); middle(c, DRINK[i].substring(cut + 1), l + w / 2, t + 98 * d, sans); }
+    }
+    sans.setTextSize(16 * d); hit(it, y);
   }
 
   private static String weatherIcon(String k) {
@@ -741,6 +766,7 @@ final class DayView extends View {
         Link k = x < getWidth() / 2f ? it.a : it.b;
         if (k != null && !hold) { if (k.url.equals(SETTINGS)) host.settings(); else host.web(k.url); }
       } else if (it.kind == SUMMARY) { if (!hold) tab(1); }
+      else if (it.kind == DRINKS) { int k = Math.max(0, Math.min(4, (int) ((x - m()) * 5 / (getWidth() - 2 * m())))); if (!hold || drunk[k] > 0) host.drink(k, hold ? -1 : 1); }
       else if (it.kind == HABIT) {
         int k = (int) Math.floor((x - m()) * 7 / (getWidth() - 2 * m())); Calendar c = monday(); c.add(Calendar.DATE, Math.max(0, Math.min(6, k)));
         if (!hold && asked(it.habit, c) && key(c).compareTo(key(today)) <= 0) host.habit(it.habit, key(c));

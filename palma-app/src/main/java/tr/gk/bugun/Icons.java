@@ -76,6 +76,12 @@ final class Icons {
         + "kar|+M 7 14 C 3.5 14 3 9.5 6.3 9 C 6 4.5 12 3 13.8 6.8 C 17 5.8 19.5 8 18.8 10.2 C 21 11 20.5 14 18 14 Z;O 8 17.5 .8;O 12.5 19.5 .8;O 17 17.5 .8\n"
         + "sis|M 4 8 L 16 8;M 7 12 L 20 12;M 4 16 L 14 16;M 17 16 L 19 16\n"
         + "ses|+M 4 9.5 L 7.5 9.5 L 12 5.5 L 12 18.5 L 7.5 14.5 L 4 14.5 Z;M 15 9.5 C 16.3 11 16.3 13 15 14.5;M 17.8 7 C 20.6 10 20.6 14 17.8 17\n"
+        // drinks, 44 x 54, in layers: coffee, milk coffee, milk, matcha
+        + "i1|=M 8 14 L 32 14 L 32 44 C 32 46.5 30.5 48 28 48 L 12 48 C 9.5 48 8 46.5 8 44 Z;#M 8 19 L 32 19 L 32 44 C 32 46.5 30.5 48 28 48 L 12 48 C 9.5 48 8 46.5 8 44 Z;M 8 14 L 32 14 L 32 44 C 32 46.5 30.5 48 28 48 L 12 48 C 9.5 48 8 46.5 8 44 Z;M 32 20 L 36 20 C 42.5 20 42.5 32 36 32 L 32 32;M 15 9.5 C 13 7 17 6 15 3;M 24 9.5 C 22 7 26 6 24 3\n"
+        + "i2|=M 8 14 L 32 14 L 32 44 C 32 46.5 30.5 48 28 48 L 12 48 C 9.5 48 8 46.5 8 44 Z;~M 8 19 L 32 19 L 32 44 C 32 46.5 30.5 48 28 48 L 12 48 C 9.5 48 8 46.5 8 44 Z;_M 8 26 C 13 22 16 29 20 26 C 24 23 27 23.5 32 25.5 L 32 30 C 28 28 25 33 21 31.5 C 17 30 14 27.5 8 30 Z;M 8 14 L 32 14 L 32 44 C 32 46.5 30.5 48 28 48 L 12 48 C 9.5 48 8 46.5 8 44 Z;M 32 20 L 36 20 C 42.5 20 42.5 32 36 32 L 32 32;M 15 9.5 C 13 7 17 6 15 3;M 24 9.5 C 22 7 26 6 24 3\n"
+        + "i3|=M 5 27 L 33 27 C 33 37 28 45 23 45 L 15 45 C 10 45 5 37 5 27 Z;#M 5.7 32 L 32.3 32 C 31 39.5 27 45 23 45 L 15 45 C 11 45 7 39.5 5.7 32 Z;=M 5 27 C 5 20 11 20 12.5 18.5 C 15.5 15 22.5 15 25.5 18.5 C 27 20 33 20 33 27 Z;M 5 27 L 33 27 C 33 37 28 45 23 45 L 15 45 C 10 45 5 37 5 27 Z;M 32.3 30.5 L 35.3 30.5 C 40.6 30.5 40.6 38.5 35.3 38.5 L 30.3 38.5;M 3 49.5 L 35 49.5;#O 14 22.5 1;#O 19 20 1;#O 24 22.5 1;#O 19 24 1\n"
+        + "i4|=M 10 6 L 34 6 L 31 49 L 13 49 Z;#M 10.8 18 L 33.2 18 L 32.4 29 L 11.6 29 Z;~M 11.6 29 L 32.4 29 L 31.7 38.5 L 12.3 38.5 Z;M 10 6 L 34 6 L 31 49 L 13 49 Z;M 10.5 12.5 L 33.5 12.5\n"
+        + "i5|=M 10 10 L 34 10 L 31 49 L 13 49 Z;^M 10.5 16 L 33.5 16 L 32.3 31.5 C 28 34.5 26 29 22 31.5 C 18 34 16 32.5 11.7 31 Z;M 10 10 L 34 10 L 31 49 L 13 49 Z;=M 22 26 C 17.5 25 17 20.5 21 17.5 C 25 19.5 26 24 22 26 Z;M 22 26 C 21.7 23.5 21.4 22 21 20.5;M 26 10 L 29.5 2.5 L 33.5 2.500\n"
         // page scenes, 120 x 66, standing on the masthead rule
         + "s1|+M 8 66 L 11 46 L 29 46 L 32 66 Z;M 8 46 L 32 46;M 20 46 C 20 34 17 26 10 20;M 20 46 C 21 32 25 24 32 19;M 20 46 L 20 14;+M 10 20 C 3 20 1 14 2 9 C 8 10 11 14 10 20 Z;+M 32 19 C 39 19 41 13 40 8 C 34 9 31 13 32 19 Z;=M 20 14 C 15 11 15 5 20 1 C 25 5 25 11 20 14 Z;R 50 12 40 54 2;M 50 22 L 90 22;+O 58 32 3;M 65 32 L 83 32;+O 58 43 3;M 65 43 L 80 43;O 58 54 3;M 65 54 L 83 54;M 60 8 L 60 15;M 70 8 L 70 15;M 80 8 L 80 15;+M 100 66 L 100 30 L 104 22 L 108 30 L 108 66 Z;M 100 32 L 108 32\n"
         + "s2|R 6 18 30 48 4;+R 9 6 24 12 2;+R 6 32 30 20 0;M 12 39 L 30 39;M 12 45 L 24 45;M 15 9 L 15 15;M 21 9 L 21 15;M 27 9 L 27 15;M 52 26 L 55 66 L 79 66 L 82 26 Z;+M 53.2 40 L 55 66 L 79 66 L 80.8 40 Z;M 53.2 40 C 60 37 66 43 73 40 C 76 39 79 39 80.8 40;+R 90 56 24 10 5;M 102 56 L 102 66;O 99 46 6;M 95 48 L 103 44\n"
@@ -89,6 +95,8 @@ final class Icons {
   static void words(String text) {
     for (String l : text.split("\n")) { String[] p = l.split("\\|"); if (p.length == 2 && !l.startsWith("#")) EXTRA.put(p[0].trim(), p[1].trim()); }
   }
+
+  private static final int COFFEE = 0xFF4A3B33, MILKY = 0xFFB39C88, MATCHA = 0xFFA8C17C;
 
   static String forName(String label) {
     String t = label.toLowerCase(new Locale("tr", "TR"));
@@ -104,7 +112,7 @@ final class Icons {
     Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); p.setStrokeWidth(stroke / unit); p.setStrokeJoin(Paint.Join.ROUND); p.setStrokeCap(Paint.Cap.ROUND);
     c.save(); c.translate(x, y); c.scale(unit, unit);
     for (Shape s : l) {
-      if (s.fill != ' ') { p.setStyle(Paint.Style.FILL); p.setColor(s.fill == '+' ? tint : paper); c.drawPath(s.path, p); }
+      if (s.fill != ' ') { p.setStyle(Paint.Style.FILL); p.setColor(s.fill == '+' ? tint : s.fill == '^' ? MATCHA : s.fill == '#' ? COFFEE : s.fill == '~' ? MILKY : paper); c.drawPath(s.path, p); if ("#~_^".indexOf(s.fill) >= 0) continue; }   // a layer has no outline
       p.setStyle(Paint.Style.STROKE); p.setColor(ink); c.drawPath(s.path, p);
     }
     c.restore();
@@ -113,7 +121,7 @@ final class Icons {
   private static List<Shape> parse(String art) {
     List<Shape> l = new ArrayList<>();
     for (String t : art.split(";")) {
-      Shape s = new Shape(); if (t.charAt(0) == '+' || t.charAt(0) == '=') { s.fill = t.charAt(0); t = t.substring(1); }
+      Shape s = new Shape(); if ("+=#~_^".indexOf(t.charAt(0)) >= 0) { s.fill = t.charAt(0); t = t.substring(1); }
       String[] p = t.trim().split(" +"); int i = 0;
       while (i < p.length) {
         char k = p[i++].charAt(0); int n = k == 'Z' ? 0 : k == 'M' || k == 'L' ? 2 : k == 'O' ? 3 : k == 'Q' ? 4 : k == 'R' ? 5 : 6;
