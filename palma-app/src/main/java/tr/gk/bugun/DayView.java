@@ -57,7 +57,7 @@ final class DayView extends View {
   private static final String[] TABS = {"GÜN", "ALIŞKANLIK", "MEDYA", "RAF", "DEFTER"}, TITLES = {"", "Alışkanlıklar", "Medya", "Raf", "Defter"};
   static final String READ = "Okuyacaklarım", HEAR = "Dinleyeceklerim", WATCH = "İzleyeceklerim", DONE = "Bu yıl okundu"; private static final String[] LISTS = {READ, HEAR, WATCH};
   static final String SETTINGS = "ayarlar";
-  private static final int INK = 0xFF1A1A1A, MUTED = 0xFF5E5A56, LINE = 0xFFD6D3CE, SAND = 0xFFEFEDE9, LILA = 0xFF7A5BB0, TINT = 0xFFD5C9EC, MOR = 0xFF3E2063;
+  private static final int INK = 0xFF1A1A1A, MUTED = 0xFF5E5A56, LINE = 0xFFD6D3CE, SAND = 0xFFEFEDE9, LILA = 0xFF7A5BB0, TINT = 0xFFD5C9EC, MOR = 0xFF3E2063, GLOW = 0xFFF6CF5B;
   static int paper = Color.WHITE;   // on the device the e-ink sheet itself is the off-white ground; a tint would only dither
   private static final String[] TAB_ICONS = {"gun", "tik", "oynat", "raf", "defter"};
   private static final Map<String, String> SECTION_ICONS = new HashMap<>();
@@ -219,7 +219,7 @@ final class DayView extends View {
       if (reading != null) { head(flow, "Okunuyor", reading.size()); stand(flow, reading, new int[][] {{'f', 1}, {'p', 2}, {'u', 2}}); for (Book k : reading) add(flow, null, null, PLACE, 50 * d).book = k; }
       head(flow, DONE, done == null ? 0 : done.size());
       if (done != null) stand(flow, done, new int[][] {{'u', 3}, {'f', 1}, {'u', 2}, {'p', 4}, {'u', 4}, {'f', 1}});
-      else { add(flow, null, null, BOOKS, 84 * d).parts = new ArrayList<>(); add(flow, null, null, NOTE, 40 * d).show = "Bu yıl bitirdiğin ilk kitap buraya dizilecek."; }
+      else { add(flow, null, null, BOOKS, 104 * d).parts = new ArrayList<>(); add(flow, null, null, NOTE, 40 * d).show = "Bu yıl bitirdiğin ilk kitap buraya dizilecek."; }
       if (!shelves.isEmpty()) add(flow, null, null, BREAK, 0);
     }
     float room = getWidth() - 2 * m();
@@ -228,7 +228,7 @@ final class DayView extends View {
       List<Book> row = null; float used = 0;
       for (Book k : e.getValue()) {
         float w = width(k) + gap(k);
-        if (row == null || used + w > room + gap(k)) { row = new ArrayList<>(); used = 0; add(flow, null, null, SHELF, k.shelf.equals("Bültenler") ? 236 * d : l ? 176 * d : 130 * d).row = row; }
+        if (row == null || used + w > room + gap(k)) { row = new ArrayList<>(); used = 0; add(flow, null, null, SHELF, k.shelf.equals("Bültenler") ? 254 * d : l ? 194 * d : 148 * d).row = row; }
         row.add(k); used += w;
       }
     }
@@ -248,7 +248,7 @@ final class DayView extends View {
         float from = row == null || x == 0 ? 0 : x + (way == 'u' && last == 'u' ? 1.5f * d : wide);
         if (way == 'p' && few) w = Math.max(w, Math.min(room - from, 236 * d));
         if (way == 'p' && from + w > room && room - from >= 92 * d) w = room - from;
-        if (row == null || from + w > room) { row = new ArrayList<>(); add(flow, null, null, BOOKS, 160 * d).parts = row; from = 0; }
+        if (row == null || from + w > room) { row = new ArrayList<>(); add(flow, null, null, BOOKS, 180 * d).parts = row; from = 0; }
         if (way == 'u') row.add(new Part(k, way, from, 0, w, h)); else if (way == 'f') row.add(new Part(k, way, from, 0, w, h * .93f));
         else { float up = 0; for (int q = n - 1; q >= 0; q--) { Book b = l.get(i + q); float t = Math.max(24, Math.min(31, b.w * .6f)) * d, bw = w * (86 + hash(b.title) % 15) / 100; row.add(new Part(b, way, from, up, bw, t)); up += t; } }
         x = from + w; last = way;
@@ -498,7 +498,19 @@ final class DayView extends View {
       hitBoxes.add(new RectF(x - gap(k) / 2, box.top, x + w + gap(k) / 2, base + 18 * d)); Item own = new Item(); own.kind = SHELF; own.book = k; hitItems.add(own);
       x += w + gap(k);
     }
-    board(c, base);
+    board(c, base); lights(c, y + 5 * d);
+  }
+  /** Fairy lights along a shelf: a thin wire in three slack bows with small warm bulbs. */
+  private void lights(Canvas c, float y) {
+    float l = m() - 6 * d, bow = (getWidth() - 2 * l) / 3, sag = 13 * d; Path wire = new Path(); wire.moveTo(l, y);
+    for (int i = 0; i < 3; i++) wire.quadTo(l + bow * (i + .5f), y + 2 * sag, l + bow * (i + 1), y);
+    c.drawPath(wire, line);
+    for (int i = 0; i < 3; i++) for (int j = 0; j < 5; j++) {
+      float t = (j + .5f) / 5, x = l + bow * (i + t), at = y + 4 * sag * t * (1 - t);
+      fill.setColor(INK); c.drawRect(x - 1.6f * d, at, x + 1.6f * d, at + 3 * d, fill);
+      RectF b = new RectF(x - 3.2f * d, at + 2.6f * d, x + 3.2f * d, at + 11 * d); fill.setColor(GLOW); c.drawOval(b, fill); c.drawOval(b, line);
+    }
+    for (int i = 0; i < 4; i++) { fill.setColor(INK); c.drawCircle(l + bow * i, y, 1.8f * d, fill); }
   }
   private void board(Canvas c, float base) {
     fill.setColor(SAND); RectF board = new RectF(m() - 6 * d, base, getWidth() - m() + 6 * d, base + 6 * d); c.drawRect(board, fill); c.drawRect(board, line);
@@ -515,7 +527,7 @@ final class DayView extends View {
     float u = 2.3f * d;                                      // a cup on a low pile, or on the board where the row ends early
     if (pile && top < 80 * d) Icons.draw(c, "fincan", m() + end - 84 * d, base - top - 19.5f * u, u, 1.3f * d, INK, TINT, paper);
     else if (getWidth() - 2 * m() - end > 70 * d) Icons.draw(c, "fincan", m() + end + 6 * d, base - 19.5f * u, u, 1.3f * d, INK, TINT, paper);
-    board(c, base);
+    board(c, base); lights(c, y + 5 * d);
   }
   /** Where the reader is in one book: its name, the place, and the bar. */
   private void place(Canvas c, Item it, float y) {
