@@ -53,11 +53,12 @@ public final class MainActivity extends Activity implements DayView.Host {
   /** Everything but the shelves, from the files on the device. */
   private void load() {
     Icons.words(store.text("ikonlar.txt")); v.links(Links.parse(store.text("defter.txt")));
-    habits = store.habits(); String text = store.text("brifing.txt"); marks.clear();
-    if (text.isEmpty()) b = null;
+    String text = store.text("brifing.txt"); marks.clear();
+    if (text.isEmpty()) { b = null; habits = store.habits(); }
     else {
       b = Briefing.parse(text);
       if (b.day.isEmpty()) b.day = p.getString("indi", now("yyyy-MM-dd"));   // a file without "# gun:" counts for the day it came
+      habits = store.habits(b, week());
       b.fill(habits, (date().get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1);
       if (b.day.equals(p.getString("isaretGunu", ""))) try {                 // marks never move to another day
         JSONObject o = new JSONObject(p.getString("isaretler", "{}"));
@@ -65,13 +66,18 @@ public final class MainActivity extends Activity implements DayView.Host {
       } catch (JSONException e) { /* start clean */ }
       for (Briefing.Section s : b.sections) for (Briefing.Row r : s.rows) {
         Character c = marks.get(Briefing.key(s, r)); if (c != null) r.local = c;
-        DayView.Habit h = s.daily() ? habit(s.name, r.text) : null; if (h == null) continue;
-        if (h.done.contains(b.day) && r.local == 0) r.local = 'x'; else if (r.done() && h.done.add(b.day)) store.habit(b.day, s.name, r.text, true);   // the day page and the week show the same mark
+        DayView.Habit h = s.daily() ? habit(s.name, Briefing.record(s, r)) : null; if (h == null) continue;
+        if (h.done.contains(b.day) && r.local == 0) r.local = 'x'; else if (r.done() && h.done.add(b.day)) store.habit(b.day, s.name, Briefing.record(s, r), true);   // the day page and the week show the same mark
       }
     }
     v.habits(habits, Calendar.getInstance());
   }
-  private DayView.Habit habit(String group, String name) { for (DayView.Habit h : habits) if (h.group.equals(group) && h.name.equals(name)) return h; return null; }
+  private DayView.Habit habit(String group, String name) { for (DayView.Habit h : habits) if (h.group.equals(group) && Briefing.record(h.name).equals(name)) return h; return null; }
+  private Set<String> week() {
+    Set<String> l = new HashSet<>(); Calendar c = date(); c.add(Calendar.DATE, -((c.get(Calendar.DAY_OF_WEEK) + 5) % 7));
+    for (int i = 0; i < 7; i++, c.add(Calendar.DATE, 1)) l.add(DayView.key(c));
+    return l;
+  }
   private Calendar date() { Calendar c = Calendar.getInstance(); if (b != null) try { c.setTime(new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(b.day)); } catch (java.text.ParseException e) { /* today */ } return c; }
 
   private void show() {
@@ -100,14 +106,14 @@ public final class MainActivity extends Activity implements DayView.Host {
     try { for (Map.Entry<String, Character> e : marks.entrySet()) o.put(e.getKey(), e.getValue().toString()); } catch (JSONException e) { /* plain strings */ }
     p.edit().putString("isaretGunu", b.day).putString("isaretler", o.toString()).apply();
     if (s.daily()) {
-      boolean yes = r.local == 'x'; store.habit(b.day, s.name, r.text, yes);
-      DayView.Habit h = habit(s.name, r.text); if (h != null) { if (yes) h.done.add(b.day); else h.done.remove(b.day); }
+      boolean yes = r.local == 'x'; store.habit(b.day, s.name, Briefing.record(s, r), yes);
+      DayView.Habit h = habit(s.name, Briefing.record(s, r)); if (h != null) { if (yes) h.done.add(b.day); else h.done.remove(b.day); }
     } else if (s.name.equals("Dinlenecekler")) { store.heard(r.text, r.local == 'x' ? now("yyyy-MM-dd") : null); v.entries(store.entries(books)); }
     changed();
   }
 
   @Override public void habit(DayView.Habit h, String day) {
-    if (b != null && day.equals(b.day)) for (Briefing.Section s : b.sections) if (s.name.equals(h.group)) for (Briefing.Row r : s.rows) if (r.text.equals(h.name)) { toggled(s, r, false); return; }
+    if (b != null && day.equals(b.day)) for (Briefing.Section s : b.sections) if (s.name.equals(h.group)) for (Briefing.Row r : s.rows) if (Briefing.record(s, r).equals(Briefing.record(h.name))) { toggled(s, r, false); return; }
     boolean yes = !h.done.remove(day); if (yes) h.done.add(day);
     store.habit(day, h.group, h.name, yes); changed();
   }

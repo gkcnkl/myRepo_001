@@ -166,6 +166,14 @@ public class BugunTest {
     assertEquals(100, k.percent); assertEquals(Arrays.asList("dur", "finished Bir"), got);
   }
 
+  @Test public void theWeekFollowsTheSupplementsOfTheBriefing() {
+    Briefing b = Briefing.parse("# gun: 2027-01-01\n## Takviyeler\n[ ] 20:00 | Mine\n[x] 10:00 | Mine\n[ ] 14:00 | Yeni (ilk hafta) 2 kapsül\n");
+    DayView.Habit gone = new DayView.Habit("Takviyeler", "Eski 1", 7, 0), kept = new DayView.Habit("Takviyeler", "Kalan 1", 7, 0), same = new DayView.Habit("Takviyeler", "yeni 3 kapsül", 7, 0), other = new DayView.Habit("Alışkanlıklar", "Günce", 5, 0);
+    kept.done.add("2026-12-30"); gone.done.add("2026-11-30"); same.done.add("2026-12-30");
+    List<DayView.Habit> l = b.follow(Arrays.asList(other, gone, kept, same), Collections.singleton("2026-12-30")); StringBuilder o = new StringBuilder(); for (DayView.Habit h : l) o.append(h.name).append(h.done.size()).append(", ");
+    assertEquals("Günce0, Mine · 10:000, Yeni1, Mine · 20:000, Kalan 11, ", o.toString()); assertEquals("immun", Icons.lower("Immun")); assertFalse(Icons.forName("Adım").isEmpty());
+  }
+
   @Test public void theAppOpensAndItsDayPageAndWeekShareTheirMarks() throws Exception {
     DayView.testFonts = new File("src/main/assets"); Application a = RuntimeEnvironment.getApplication(); Store s = new Store(a.getFilesDir());
     Store.write(new File(s.dir, "brifing.txt"), "# gun: 2027-01-01\n## Yapılacaklar\n[ ] İş\n## Dinlenecekler\n[ ] P: B\n".getBytes("UTF-8")); Store.write(new File(s.dir, "aliskanlik.txt"), "Alışkanlıklar | Günce | 5 | 0 | |\n".getBytes("UTF-8"));
@@ -184,7 +192,8 @@ public class BugunTest {
     String depo = System.getProperty("depo", ""); org.junit.Assume.assumeFalse(depo.isEmpty());
     Store s = new Store(new File(depo)); File out = new File(System.getProperty("out")); out.mkdirs();
     Icons.words(s.text("ikonlar.txt")); Briefing b = Briefing.parse(s.text("brifing.txt")); Calendar c = Calendar.getInstance(); c.set(2027, Calendar.JANUARY, 1); if (b.day.isEmpty()) b.day = "2027-01-01";
-    List<DayView.Habit> h = s.habits(); b.fill(h, 5); DayView v = view(F); v.show(b, c, "EŞİTLENDİ 21:10"); v.host = host(new ArrayList<>());
+    List<DayView.Habit> h = s.habits(b, new HashSet<>(Arrays.asList("2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"))); b.fill(h, 5);
+    for (Briefing.Section x : b.sections) if (x.daily()) for (Briefing.Row r : x.rows) if (r.done()) for (DayView.Habit k : h) if (k.group.equals(x.name) && Briefing.record(k.name).equals(Briefing.record(x, r))) k.done.add(b.day); DayView v = view(F); v.show(b, c, "EŞİTLENDİ 21:10"); v.host = host(new ArrayList<>());
     v.art = x -> BitmapFactory.decodeFile(new File(s.dir, "kapaklar/" + Store.fileName(x)).getPath());
     List<DayView.Book> l = s.books(); v.habits(h, c); v.books(l); v.entries(s.entries(l)); v.links(Links.parse(s.text("defter.txt")));
     for (int t = 0; t < 5; t++) { v.tab(t); for (int i = 0; i < v.pageCount(); i++) { snap(v, out, t + "-" + (i + 1)); v.turn(1); } }
@@ -192,6 +201,8 @@ public class BugunTest {
     int[] q = MainActivity.sentences(text, new Locale("tr")).get(9); int w = text.indexOf(' ', q[0] + 12) + 1, e = text.indexOf(' ', w); v.speaking(true); v.mark(q[0], q[1], w, e < 0 || e > q[1] ? q[1] : e); snap(v, out, "sesli"); l.get(0).percent = keep;
     for (DayView.Book k : l) if (k.shelf.equals("Okunuyor")) { v.tab(3); v.open(k); snap(v, out, "kitap"); break; }
     v.tab(3); v.receipt(true); snap(v, out, "fis");
+    File slip = new File(System.getProperty("fis", "yok")); List<DayView.Entry> sample = new ArrayList<>();   // made-up lines, to see a full receipt
+    if (slip.exists()) { for (String x : Files.readAllLines(slip.toPath())) { String[] p = x.split(" \\| "); if (p.length == 5) sample.add(new DayView.Entry(p[0], p[1], p[2], p[3], Integer.parseInt(p[4]))); } v.entries(sample); v.receipt(true); snap(v, out, "fis-ornek"); }
   }
   private static void snap(DayView v, File out, String name) throws IOException { Bitmap b = canvasMap(); v.draw(new Canvas(b)); save(b, new File(out, name + ".png")); }
 

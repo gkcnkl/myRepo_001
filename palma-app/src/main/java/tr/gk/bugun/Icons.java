@@ -99,9 +99,11 @@ final class Icons {
   private static final Map<String, Object[]> PILLS = new LinkedHashMap<>();   // word -> shape (obl, kap, yum, yuv), colour
 
   /** A supplement as it looks: its tablets or capsules, as many as are taken, right-aligned at x. False when the word is not known. */
+  /** Turkish lower case with every i dotted: "Immun" is not a Turkish word. */
+  static String lower(String s) { return s.toLowerCase(new Locale("tr", "TR")).replace('ı', 'i'); }
   static boolean pills(Canvas c, String name, int n, float x, float cy, float width, float stroke, int ink) {
-    String t = name.toLowerCase(new Locale("tr", "TR")); Object[] q = null;
-    for (Map.Entry<String, Object[]> e : PILLS.entrySet()) if (t.contains(e.getKey())) { q = e.getValue(); break; }
+    String t = lower(name); Object[] q = null;
+    for (Map.Entry<String, Object[]> e : PILLS.entrySet()) if (t.contains(lower(e.getKey()))) { q = e.getValue(); break; }
     if (q == null) return false;
     String s = (String) q[0]; boolean round = s.equals("yuv"), cap = s.equals("kap"); n = Math.max(1, Math.min(round ? 6 : 3, n));
     float w = round ? 16 : s.equals("yum") ? 34 : s.equals("obl") ? 28 : 36, h = cap ? 14 : 16, k = Math.min(width / 54, width / (n * w + (n - 1) * 2));
@@ -119,9 +121,9 @@ final class Icons {
   private static final int COFFEE = 0xFF4A3B33, MILKY = 0xFFB39C88, MATCHA = 0xFFA8C17C;
 
   static String forName(String label) {
-    String t = label.toLowerCase(new Locale("tr", "TR"));
-    for (Map.Entry<String, String> e : EXTRA.entrySet()) if (t.contains(e.getKey())) return e.getValue();
-    for (String[] w : WORDS) if (t.startsWith(w[0]) || t.contains(" " + w[0])) return w[1];
+    String t = lower(label);
+    for (Map.Entry<String, String> e : EXTRA.entrySet()) if (t.contains(lower(e.getKey()))) return e.getValue();
+    for (String[] w : WORDS) if (t.startsWith(lower(w[0])) || t.contains(" " + lower(w[0]))) return w[1];
     return "";
   }
 

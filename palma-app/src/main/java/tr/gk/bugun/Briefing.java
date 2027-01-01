@@ -81,6 +81,31 @@ final class Briefing {
     }
   }
 
+  /** The name a daily mark is kept under: without the dose and the remark in brackets, which may change from day to day. */
+  static String record(String text) { return text.replaceAll("\\s*\\([^)]*\\)", "").replaceAll(" \\d+( kapsül| tablet)?$", "").trim(); }
+  /** The same for a row; two doses of one thing keep their hour apart. */
+  static String record(Section s, Row r) {
+    String n = record(r.text); int same = 0; for (Row o : s.rows) if (record(o.text).equals(n)) same++;
+    return same > 1 && !r.time.isEmpty() ? n + " · " + r.time : n;
+  }
+
+  /** The supplements of the week are the ones the briefing names; older ones stay only while they have marks this week. */
+  List<DayView.Habit> follow(List<DayView.Habit> habits, java.util.Set<String> week) {
+    Section s = section("Takviyeler"); if (s.rows.isEmpty()) return habits;
+    List<DayView.Habit> l = new ArrayList<>(), old = new ArrayList<>();
+    for (DayView.Habit h : habits) (h.group.equals(s.name) ? old : l).add(h);
+    List<Row> rows = new ArrayList<>(s.rows); rows.sort((a, c) -> a.time.compareTo(c.time));
+    for (Row r : rows) {
+      DayView.Habit h = new DayView.Habit(s.name, record(s, r), 7, 0, r.time); l.add(h);
+      for (DayView.Habit o : old) if (record(o.name).equalsIgnoreCase(h.name)) h.done.addAll(o.done);
+    }
+    for (DayView.Habit o : old) {
+      boolean known = java.util.Collections.disjoint(o.done, week); for (Row r : rows) known |= record(r.text).equalsIgnoreCase(record(o.name));
+      if (!known) l.add(o);
+    }
+    return l;
+  }
+
   private static String[] split(String s) { String[] p = s.split("\\|"); for (int i = 0; i < p.length; i++) p[i] = p[i].trim(); return p; }
   private static long number(String s) {
     String d = s.replace(".", "");

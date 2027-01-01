@@ -36,9 +36,10 @@ final class Store {
   private static List<String> keys(JSONObject p) { List<String> l = new ArrayList<>(); for (Iterator<String> i = p.keys(); i.hasNext(); ) l.add(i.next()); Collections.sort(l); return l; }
 
   /* habits and supplements */
-  void habit(String day, String group, String name, boolean on) { put("isaret", day + "|" + group + "|" + name, on ? "x" : " "); }
+  void habit(String day, String group, String name, boolean on) { put("isaret", day + "|" + group + "|" + Briefing.record(name), on ? "x" : " "); }
 
-  synchronized List<DayView.Habit> habits() {
+  List<DayView.Habit> habits() { return habits(null, Collections.<String>emptySet()); }
+  synchronized List<DayView.Habit> habits(Briefing b, Set<String> week) {
     List<DayView.Habit> l = new ArrayList<>();
     for (String line : text("aliskanlik.txt").split("\n")) {
       String[] p = cells(line, "\\|"); if (line.startsWith("#") || p.length < 4) continue;
@@ -47,8 +48,9 @@ final class Store {
         if (p.length > 5) for (String d : p[5].split(",")) if (!d.trim().isEmpty()) h.done.add(d.trim());
       } catch (NumberFormatException e) { /* a broken line is skipped */ }
     }
+    if (b != null) l = b.follow(l, week);
     JSONObject m = part("isaret");
-    for (String k : keys(m)) { String[] p = k.split("\\|", 3); for (DayView.Habit h : l) if (h.group.equals(p[1]) && h.name.equals(p[2])) { if (m.optString(k).equals("x")) h.done.add(p[0]); else h.done.remove(p[0]); } }
+    for (String k : keys(m)) { String[] p = k.split("\\|", 3); for (DayView.Habit h : l) if (h.group.equals(p[1]) && Briefing.record(h.name).equals(p[2])) { if (m.optString(k).equals("x")) h.done.add(p[0]); else h.done.remove(p[0]); } }
     return l;
   }
 

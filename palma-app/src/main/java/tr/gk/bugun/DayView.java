@@ -154,7 +154,7 @@ final class DayView extends View {
   /** An icon whose box is size dp wide, centred on cy. */
   private void icon(Canvas c, String name, float x, float cy, float size) { Icons.draw(c, name, x, cy - size * d / 2, size * d / 24, 1.3f * d, INK, TINT, paper); }
   private static String iconOf(Habit h) { String i = Icons.forName(h.name); return i.isEmpty() ? h.group.equals("Takviyeler") ? "kapsul" : "tik" : i; }
-  private static String shortName(Habit h) { return h.name.replaceAll(" \\d+( kapsül| tablet)?$", ""); }   // the dose stays on the day page
+  private static String shortName(Habit h) { return Briefing.record(h.name); }   // the dose stays on the day page
 
   private void habitFlow(List<Item> flow) {
     if (habits.isEmpty()) return;
