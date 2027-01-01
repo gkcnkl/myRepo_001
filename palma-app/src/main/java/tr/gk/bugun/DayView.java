@@ -8,12 +8,12 @@ import java.util.*;
 
 /** The day page, drawn for colour e-ink: the Sabah Brifingi system (lila only says "done" or "open", mor only warns), whole pages instead of scrolling, no animation. */
 final class DayView extends View {
-  interface Host { void toggled(Briefing.Section s, Briefing.Row r, boolean cancel); void sync(); void settings(); void read(Book b); void summary(Book b); void web(String url); void habit(Habit h, String day); }
+  interface Host { void toggled(Briefing.Section s, Briefing.Row r, boolean cancel); void sync(); void settings(); void read(Book b); void finished(Book b); void web(String url); void habit(Habit h, String day); }
   interface Art { Bitmap cover(String show); }
 
   /** A newsletter, a scan or a book: what stands on a shelf. */
   static final class Book {
-    final String shelf, title, from, date; final int percent; int color = SAND, ink = INK; float w = 40, h = 230; String cover = "";
+    final String shelf, title, from, date; int percent; int color = SAND, ink = INK; float w = 40, h = 230; String cover = "";
     Book(String shelf, String t, String f, String d, int p) { this.shelf = shelf; title = t; from = f; date = d; percent = p; }
     boolean letter() { return shelf.equals("Bültenler") || shelf.equals("Alan taramaları"); }
   }
@@ -21,6 +21,12 @@ final class DayView extends View {
   static final class Habit {
     final String group, name; final int goal, weekday; final Set<String> done = new HashSet<>();
     Habit(String group, String name, int goal, int weekday) { this.group = group; this.name = name; this.goal = goal; this.weekday = weekday; }
+  }
+  static final String[] KINDS = {"Kitap", "Podcast", "Şarkı", "Bülten"};
+  /** One line of the week's receipt: "title - author", "show - episode", "song - artist" or "title - blog". */
+  static final class Entry {
+    final String day, kind, text; final int times;
+    Entry(String day, String kind, String a, String b, int times) { this.day = day; this.kind = kind; text = clean(b.isEmpty() ? a : a + " - " + b); this.times = times; }
   }
   private static final class Link { final String name, sub, url, icon; Link(String n, String s, String u, String i) { name = n; sub = s; url = u; icon = i; } }
 
@@ -49,8 +55,9 @@ final class DayView extends View {
   private final List<RectF> hitBoxes = new ArrayList<>(); private final List<Item> hitItems = new ArrayList<>();
   private Briefing b; private Calendar date = Calendar.getInstance(); private String status = ""; private int page, tab;
   private List<Habit> habits = new ArrayList<>(); private Calendar today = Calendar.getInstance(), week = Calendar.getInstance();
-  private Book open; private boolean receipt;      // the item taken off the shelf, and whether its summary is showing
-  private Map<String, List<String>> summaries = new HashMap<>();
+  private Book open;                        // the item taken off the shelf
+  private boolean receipt; private int slip, slips = 1;   // the week's receipt, in as many strips as it needs
+  private List<Entry> entries = new ArrayList<>();
   private List<Book> books = new ArrayList<>(); private String[][] links = {};
   Host host; Art art = show -> null;
 
@@ -83,16 +90,19 @@ final class DayView extends View {
 
   void show(Briefing b, Calendar date, String status) { this.b = b; this.date = date; this.status = status; layoutPages(); invalidate(); }
   void books(List<Book> l) { books = l; layoutPages(); invalidate(); }
-  /** Summaries by title: numbered lines first, then "label | value" lines for the foot of the receipt. */
-  void summaries(Map<String, List<String>> l) { summaries = l; invalidate(); }
-  void open(Book k, boolean receipt) { open = k; this.receipt = receipt; invalidate(); }
+  void entries(List<Entry> l) { entries = l; invalidate(); }
+  void open(Book k) { open = k; invalidate(); }
+  void receipt(boolean on) { receipt = on; slip = 0; invalidate(); }
   /** Dashboard pages as {group, name, note, url}, two to a row. */
   void links(String[][] l) { links = l; layoutPages(); invalidate(); }
   void habits(List<Habit> l, Calendar now) { habits = l; today = (Calendar) now.clone(); week = (Calendar) now.clone(); layoutPages(); invalidate(); }
-  void tab(int t) { tab = t; open = null; page = 0; layoutPages(); invalidate(); }
+  void tab(int t) { tab = t; open = null; page = 0; receipt = false; layoutPages(); invalidate(); }
   void status(String s) { status = s; invalidate(); }
   int pageCount() { return pages.size(); }
-  void turn(int by) { int p = Math.max(0, Math.min(pages.size() - 1, page + by)); if (p != page) { page = p; invalidate(); } }
+  void turn(int by) {
+    if (receipt) { slip = Math.max(0, Math.min(slips - 1, slip + by)); invalidate(); return; }
+    if (open != null) return;
+    int p = Math.max(0, Math.min(pages.size() - 1, page + by)); if (p != page) { page = p; invalidate(); } }
 
   @Override protected void onSizeChanged(int w, int h, int ow, int oh) { layoutPages(); }
 
@@ -168,13 +178,13 @@ final class DayView extends View {
       List<Book> row = null; float used = 0;
       for (Book k : e.getValue()) {
         float w = width(k) + gap(k);
-        if (row == null || used + w > room + gap(k)) { row = new ArrayList<>(); used = 0; add(flow, null, null, SHELF, l ? 176 * d : k.shelf.equals("Okunuyor") ? 150 * d : 130 * d).row = row; }
+        if (row == null || used + w > room + gap(k)) { row = new ArrayList<>(); used = 0; add(flow, null, null, SHELF, k.shelf.equals("Bültenler") ? 236 * d : l ? 176 * d : k.shelf.equals("Okunuyor") ? 150 * d : 130 * d).row = row; }
         row.add(k); used += w;
       }
     }
   }
-  private float width(Book k) { return (k.shelf.equals("Bültenler") ? 114 : k.shelf.equals("Alan taramaları") ? 62 : k.shelf.equals("Okunuyor") ? 84 : k.w * .6f) * d; }
-  private float gap(Book k) { return (k.shelf.equals("Bültenler") ? 13 : k.letter() ? 10 : k.shelf.equals("Okunuyor") ? 14 : 1.5f) * d; }
+  private float width(Book k) { return (k.shelf.equals("Bültenler") ? 38 : k.shelf.equals("Alan taramaları") ? 62 : k.shelf.equals("Okunuyor") ? 84 : k.w * .6f) * d; }
+  private float gap(Book k) { return (k.shelf.equals("Bültenler") ? 9 : k.letter() ? 10 : k.shelf.equals("Okunuyor") ? 14 : 1.5f) * d; }
 
   private void linkFlow(List<Item> flow) {
     String group = null; Item open = null;
@@ -239,9 +249,10 @@ final class DayView extends View {
   @Override protected void onDraw(Canvas c) {
     hitBoxes.clear(); hitItems.clear();
     float w = getWidth(), m = m();
-    if (open == null) c.drawText(fit(b == null ? "BUGÜN" : b.kicker.toUpperCase(TR), caps, w - 2 * m - caps.measureText(status) - 12 * d), m, 24 * d, caps);
-    if (open == null) right(c, status, w - m, 24 * d, caps);
-    if (open != null) { if (receipt) receipt(c, w, m); else item(c, w, m); tabs(c); return; }
+    if (open == null && !receipt) c.drawText(fit(b == null ? "BUGÜN" : b.kicker.toUpperCase(TR), caps, w - 2 * m - caps.measureText(status) - 12 * d), m, 24 * d, caps);
+    if (open == null && !receipt) right(c, status, w - m, 24 * d, caps);
+    if (receipt) { receipt(c, w, m); tabs(c); return; }
+    if (open != null) { item(c, w, m); tabs(c); return; }
     if (tab > 0) { listHeader(c, w, m); body(c, w, m); return; }
     String num = String.valueOf(date.get(Calendar.DAY_OF_MONTH));
     c.drawText(num, m - 2 * d, 80 * d, serifAt(58));
@@ -268,12 +279,9 @@ final class DayView extends View {
     c.drawText(title, m, 74 * d, serif);
     Icons.draw(c, "s" + (tab == 1 ? title.equals("Takviyeler") ? 2 : 1 : tab + 1), w - m - 120 * .86f * d, (93 - 66 * .86f) * d, .86f * d, 1.3f * d, INK, TINT, paper); serif.setLetterSpacing(0);
     rule(c, 94 * d, 2);
-    int unread = 0; for (Book k : books) if (k.letter() && k.percent < 100) unread++;
-    Calendar a = monday(), z = (Calendar) a.clone(); z.add(Calendar.DATE, 6);
-    java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("d MMM", TR);
-    String note = tab == 1 ? "‹   " + (a.get(Calendar.MONTH) == z.get(Calendar.MONTH) ? a.get(Calendar.DAY_OF_MONTH) + "-" : f.format(a.getTime()) + " - ") + f.format(z.getTime()) + (thisWeek() ? "" : "   ›")
-        : tab == 2 ? "Dinleyince satıra dokun." : tab == 3 ? unread + " okunmamış bülten. Dokununca raftan iner." : "Sayfalar canlı Dashboard'u açar, internet ister.";
-    sans.setTextSize(13.5f * d); c.drawText(note, m, (tab == 1 ? 123 : 121) * d, tab == 1 ? serifAt(18) : sans); sans.setTextSize(16 * d);
+    String note = tab == 1 ? "‹   " + span() + (thisWeek() ? "" : "   ›") : tab == 2 ? "Dinleyince satıra dokun." : tab == 3 ? "Haftanın fişi  ›" : "Sayfalar canlı Dashboard'u açar, internet ister.";
+    if (tab == 3) { icon(c, "fis", m, 116 * d, 26); m += 34 * d; }
+    sans.setTextSize(13.5f * d); c.drawText(note, m, (tab == 1 || tab == 3 ? 123 : 121) * d, tab == 1 || tab == 3 ? serifAt(18) : sans); sans.setTextSize(16 * d);
   }
 
   private void body(Canvas c, float w, float m) {
@@ -326,6 +334,10 @@ final class DayView extends View {
 
   static String key(Calendar c) { return String.format(Locale.ROOT, "%tF", c); }
   private Calendar monday() { Calendar c = (Calendar) week.clone(); c.add(Calendar.DATE, -((c.get(Calendar.DAY_OF_WEEK) + 5) % 7)); return c; }
+  private String span() {
+    Calendar a = monday(), z = (Calendar) a.clone(); z.add(Calendar.DATE, 6); java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("d MMM", TR);
+    return (a.get(Calendar.MONTH) == z.get(Calendar.MONTH) ? a.get(Calendar.DAY_OF_MONTH) + "-" : f.format(a.getTime()) + " - ") + f.format(z.getTime());
+  }
   private boolean thisWeek() { return key(week).equals(key(today)); }
   private static int weekday(Calendar c) { return (c.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1; }
   private float column(float i) { return m() + i * (getWidth() - 2 * m()) / 7; }   // left edge of a weekday column, Monday first
@@ -398,9 +410,9 @@ final class DayView extends View {
   private void shelf(Canvas c, Item it, float y) {
     boolean letters = it.row.get(0).letter(); float base = y + it.h - (letters ? 27 : 9) * d, x = m();
     for (Book k : it.row) {
-      float w = width(k), h = k.shelf.equals("Okunuyor") ? 128 * d : letters ? 140 * d : Math.min(118 * d, k.h * .46f * d);
+      float w = width(k), h = k.shelf.equals("Okunuyor") ? 128 * d : k.shelf.equals("Bültenler") ? 190 * d : letters ? 140 * d : Math.min(118 * d, k.h * .46f * d);
       RectF box = new RectF(x, base - h, x + w, base);
-      if (k.shelf.equals("Bültenler")) letter(c, k, box); else if (letters) binder(c, k, box); else if (k.shelf.equals("Okunuyor")) cover(c, k, box); else spine(c, k, box);
+      if (k.shelf.equals("Bültenler")) file(c, k, box); else if (letters) binder(c, k, box); else if (k.shelf.equals("Okunuyor")) cover(c, k, box); else spine(c, k, box);
       if (letters) {
         String t = k.percent >= 100 ? "bitti" : k.percent > 0 ? "%" + k.percent : "yeni"; TextPaint p = small(); p.setTextSize(12.5f * d); if (k.percent == 0) p.setColor(MUTED);
         c.drawText(t, box.centerX() - p.measureText(t) / 2, base + 21 * d, p);
@@ -420,7 +432,19 @@ final class DayView extends View {
   }
   private static int hash(String t) { return t.hashCode() & 0x7fffffff; }
 
-  /** A newsletter's front page; the ground changes with the sender. */
+  /** A newsletter on the shelf: a thin file seen from its edge, the title running up it and the date at the foot. */
+  private void file(Canvas c, Book k, RectF o) {
+    float tab = 9 * d, foot = o.bottom - 36 * d; int ground = k.percent > 0 ? TINT : hash(k.title) % 2 == 0 ? SAND : paper;
+    Path e = new Path(); e.moveTo(o.left, o.bottom); e.lineTo(o.left, o.top); e.lineTo(o.left + 5 * d, o.top - tab); e.lineTo(o.centerX() + 3 * d, o.top - tab); e.lineTo(o.centerX() + 8 * d, o.top); e.lineTo(o.right, o.top); e.lineTo(o.right, o.bottom); e.close();
+    fill.setColor(ground); c.drawPath(e, fill); c.drawPath(e, line);
+    c.drawLine(o.left, o.top + 6 * d, o.right, o.top + 6 * d, line); c.drawLine(o.left, foot, o.right, foot, line);
+    TextPaint p = new TextPaint(bold); p.setTextSize(12 * d); StaticLayout t = lines(k.title, p, foot - o.top - 18 * d, 2);
+    c.save(); c.translate(o.centerX() - t.getHeight() / 2f, foot - 6 * d); c.rotate(-90); t.draw(c); c.restore();
+    String[] dm = k.date.split(" "); TextPaint n = new TextPaint(serif), q = new TextPaint(sans); n.setTextSize(16 * d); q.setTextSize(11 * d); String mo = dm.length > 1 ? dm[1].substring(0, Math.min(3, dm[1].length())) : "";
+    middle(c, dm[0], o.centerX(), foot + 17 * d, n); middle(c, mo, o.centerX(), foot + 30 * d, q);
+  }
+
+  /** The same file seen from the front, once it is off the shelf. */
   private void letter(Canvas c, Book k, RectF o) {
     boolean tint = hash(k.title) % 3 != 1; float u = o.width() / 114, in = 9 * u;
     fill.setColor(paper); c.drawRect(o, fill);
@@ -469,7 +493,7 @@ final class DayView extends View {
 
   private float readY() { return 500 * d; }
 
-  /** One item taken off the shelf: read it, or ask for its summary. */
+  /** One item taken off the shelf: open it, or mark it read, which puts it on the week's receipt. */
   private void item(Canvas c, float w, float m) {
     Book k = open; boolean sheet = k.shelf.equals("Bültenler"), binder = k.letter() && !sheet;
     c.drawText("‹  RAF", m, 30 * d, caps); right(c, k.shelf.toUpperCase(TR), w - m, 30 * d, caps); rule(c, 44 * d, 2);
@@ -478,36 +502,68 @@ final class DayView extends View {
     fill.setColor(SAND); RectF board = new RectF(m, 318 * d, w - m, 325 * d); c.drawRect(board, fill); c.drawRect(board, line);
     StaticLayout t = lines(k.title, new TextPaint(serifAt(25)), w - 2 * m, 3); c.save(); c.translate(m, 342 * d); t.draw(c); c.restore();
     sans.setColor(MUTED); c.drawText(fit(k.from + (k.date.isEmpty() ? "" : "  ·  " + k.date), sans, w - 2 * m), m, 342 * d + t.getHeight() + 22 * d, sans); sans.setColor(INK);
-    action(c, k.letter() ? "gazete" : "raf", k.letter() ? k.percent > 0 ? "Okumaya devam et" : "Oku" : "Kütüphanem'de aç", k.letter() && k.percent > 0 ? "%" + k.percent : "", readY());
-    action(c, "fis", summaries.containsKey(k.title) ? "Özet fişi" : "Özet iste", "", readY() + 64 * d);
+    action(c, k.letter() ? "gazete" : "raf", k.letter() ? k.percent > 0 && k.percent < 100 ? "Okumaya devam et" : "Oku" : "Kütüphanem'de aç", k.letter() && k.percent > 0 && k.percent < 100 ? "%" + k.percent : "", readY());
+    action(c, "tik", k.percent >= 100 ? "Okundu, fişte" : "Okudum", "", readY() + 64 * d);
     c.drawLine(m, readY() + 128 * d, w - m, readY() + 128 * d, hair);
   }
   private void action(Canvas c, String icon, String name, String more, float y) {
     c.drawLine(m(), y, getWidth() - m(), y, y == readY() ? line : hair); icon(c, icon, m(), y + 32 * d, 30);
-    c.drawText(name, m() + 44 * d, y + 39 * d, serifAt(21)); right(c, more + "  ›", getWidth() - m(), y + 39 * d, serif);
+    c.drawText(name, m() + 44 * d, y + 39 * d, serifAt(21)); if (!icon.equals("tik")) right(c, more + "  ›", getWidth() - m(), y + 39 * d, serif); else circle(c, getWidth() - m() - 11 * d, y + 32 * d, open.percent >= 100, false);
   }
 
+  private List<Entry> ofWeek() {
+    Calendar a = monday(), z = (Calendar) a.clone(); z.add(Calendar.DATE, 6); List<Entry> l = new ArrayList<>();
+    for (String k : KINDS) for (Entry e : entries) if (e.kind.equals(k) && e.day.compareTo(key(a)) >= 0 && e.day.compareTo(key(z)) <= 0) l.add(e);
+    return l;
+  }
+
+  /** Everything read and listened to in the week, on one strip of till paper that runs over several screens when it is long. */
   private void receipt(Canvas c, float w, float m) {
+    float l = 24 * d, r = w - 24 * d, in = l + 18 * d, out = r - 18 * d, y0 = 62 * d, room = getHeight() - 58 * d - 16 * d - y0;
+    TextPaint p = new TextPaint(sans); p.setTextSize(14.5f * d);
+    List<Entry> all = ofWeek(); Map<String, Integer> sum = new LinkedHashMap<>(); for (Entry e : all) sum.merge(e.kind, 1, Integer::sum);
+    float foot = (Math.max(1, sum.size()) * 22 + 84) * d, y = 88 * d; String kind = "";
+    List<List<Object>> strips = new ArrayList<>(); List<Object> cur = new ArrayList<>(); strips.add(cur); float[] ends = new float[all.size() + 2];
+    for (Entry e : all) {
+      StaticLayout t = lines(e.text, p, out - in - (e.times > 1 ? 40 * d : 0), 3); boolean head = !e.kind.equals(kind);
+      float h = t.getHeight() + 8 * d + (head ? 32 * d : 0);
+      if (y + h > room) { ends[strips.size() - 1] = y; cur = new ArrayList<>(); strips.add(cur); y = 14 * d; }
+      if (head) cur.add(kind = e.kind);
+      cur.add(new Object[] {t, e.times}); y += h;
+    }
+    if (all.isEmpty()) y += 30 * d;
+    if (y + foot > room) { ends[strips.size() - 1] = y; strips.add(new ArrayList<>()); y = 14 * d; }
+    ends[strips.size() - 1] = y + foot; slips = strips.size(); slip = Math.min(slip, slips - 1);
+
     fill.setColor(SAND); c.drawRect(0, 44 * d, w, getHeight() - 58 * d, fill);
-    c.drawText("‹  RAF", m, 30 * d, caps); right(c, open.letter() ? "OKU  ›" : "KÜTÜPHANEM  ›", w - m, 30 * d, caps);
-    List<String> rows = summaries.getOrDefault(open.title, new ArrayList<>()); List<StaticLayout> text = new ArrayList<>(); List<String[]> foot = new ArrayList<>();
-    float l = 30 * d, r = w - 30 * d, in = l + 20 * d, out = r - 20 * d; TextPaint p = new TextPaint(sans); p.setTextSize(14.5f * d); float all = 0;
-    for (String s : rows) { int i = s.indexOf(" | "); if (i > 0) foot.add(new String[] {s.substring(0, i), s.substring(i + 3)}); else { StaticLayout x = lines(s, p, out - in - 32 * d, 4); text.add(x); all += x.getHeight() + 11 * d; } }
-    StaticLayout title = lines(open.title, new TextPaint(bold), out - in, 2);
-    if (rows.isEmpty()) { StaticLayout x = lines("Özet istendi. Bir sonraki eşitlemede bu fiş dolacak.", p, out - in - 32 * d, 3); text.add(x); all += x.getHeight() + 11 * d; }
-    float h = 196 * d + title.getHeight() + all + foot.size() * 23 * d, y = Math.max(60 * d, (44 * d + getHeight() - 58 * d - h) / 2);
-    Path o = new Path(); int teeth = 26; float s = (r - l) / teeth; o.moveTo(l, y);
-    for (int i = 0; i < teeth; i++) { o.lineTo(l + (i + .5f) * s, y - 7 * d); o.lineTo(l + (i + 1) * s, y); }
-    o.lineTo(r, y + h); for (int i = teeth; i > 0; i--) { o.lineTo(l + (i - .5f) * s, y + h + 7 * d); o.lineTo(l + (i - 1) * s, y + h); } o.close();
-    fill.setColor(Color.WHITE); c.drawPath(o, fill); line.setStrokeWidth(d); c.drawPath(o, line); line.setStrokeWidth(1.3f * d);
-    y += 36 * d; middle(c, "Özet fişi", w / 2, y, serifAt(28)); p.setColor(MUTED); p.setTextSize(13 * d); middle(c, fit(open.from + (open.date.isEmpty() ? "" : "  ·  " + open.date), p, out - in), w / 2, y += 21 * d, p);
-    dash(c, in, out, y += 14 * d); c.save(); c.translate(in, y += 8 * d); title.draw(c); c.restore(); dash(c, in, out, y += title.getHeight() + 9 * d); y += 10 * d;
-    int n = 0; for (StaticLayout x : text) { c.drawText(String.format(Locale.ROOT, "%02d", ++n), in, y + x.getLineBaseline(0), serifAt(15)); c.save(); c.translate(in + 32 * d, y); p.setColor(INK); p.setTextSize(14.5f * d); x.draw(c); c.restore(); y += x.getHeight() + 11 * d; }
-    dash(c, in, out, y); y += 2 * d; TextPaint f = new TextPaint(bold); f.setTextSize(14 * d);
-    for (String[] x : foot) { y += 23 * d; c.drawText(x[0], in, y, f); right(c, x[1], out, y, f); }
-    y += 16 * d; float x = in; int k = hash(open.title); fill.setColor(INK);
+    c.drawText("‹  RAF", m, 30 * d, caps); String n = "‹   " + span() + (thisWeek() ? "" : "   ›"); middle(c, n, w / 2, 31 * d, serifAt(18));
+    if (slips > 1) right(c, "‹  " + (slip + 1) + " / " + slips + "  ›", w - m, 31 * d, serifAt(18));
+    boolean first = slip == 0, last = slip == slips - 1; float top = first ? y0 : 44 * d, end = last ? y0 + ends[slip] : getHeight() - 58 * d;
+    Path o = new Path(); int teeth = 28; float s = (r - l) / teeth; o.moveTo(l, top);                  // torn only where the strip really ends
+    for (int i = 0; first && i < teeth; i++) { o.lineTo(l + (i + .5f) * s, top - 7 * d); o.lineTo(l + (i + 1) * s, top); }
+    o.lineTo(r, top); o.lineTo(r, end);
+    for (int i = teeth; last && i > 0; i--) { o.lineTo(l + (i - .5f) * s, end + 7 * d); o.lineTo(l + (i - 1) * s, end); }
+    o.lineTo(l, end); o.close(); fill.setColor(Color.WHITE); c.drawPath(o, fill); line.setStrokeWidth(d); c.drawPath(o, line); line.setStrokeWidth(1.3f * d);
+    y = y0 + (first ? 0 : 14 * d);
+    if (first) {
+      middle(c, "Haftanın fişi", w / 2, y + 36 * d, serifAt(28)); p.setColor(MUTED); p.setTextSize(13 * d); middle(c, "Okuduklarım ve dinlediklerim  ·  " + span(), w / 2, y + 58 * d, p);
+      dash(c, in, out, y + 73 * d); y += 88 * d;
+    }
+    if (all.isEmpty()) { middle(c, "Bu haftaya kayıt düşmemiş.", w / 2, y + 12 * d, sans); y += 30 * d; }
+    for (Object x : strips.get(slip)) {
+      if (x instanceof String) { icon(c, x.equals("Kitap") ? "kitap" : x.equals("Podcast") ? "kulaklik" : x.equals("Şarkı") ? "nota" : "gazete", in, y + 10 * d, 20); c.drawText(plural((String) x).toUpperCase(TR), in + 27 * d, y + 14 * d, caps); y += 32 * d; continue; }
+      StaticLayout t = (StaticLayout) ((Object[]) x)[0]; int times = (Integer) ((Object[]) x)[1];
+      p.setColor(INK); p.setTextSize(14.5f * d); c.save(); c.translate(in, y - 4 * d); t.draw(c); c.restore();
+      if (times > 1) right(c, times + " kez", out, y - 4 * d + t.getLineBaseline(0), p);
+      y += t.getHeight() + 8 * d;
+    }
+    if (!last) return;
+    dash(c, in, out, y); TextPaint f = new TextPaint(bold); f.setTextSize(14 * d); y += 2 * d;
+    for (Map.Entry<String, Integer> e : sum.entrySet()) { y += 22 * d; c.drawText(e.getKey(), in, y, f); right(c, String.valueOf(e.getValue()), out, y, f); }
+    y += 16 * d; float x = in; int k = hash(key(monday())); fill.setColor(INK);
     while (x < out - 3 * d) { k = k * 1103515245 + 12345 & 0x7fffffff; float bar = (1 + (k >> 8) % 4) * d * .9f; c.drawRect(x, y, Math.min(out, x + bar), y + 40 * d, fill); x += bar + (1.6f + (k >> 14) % 3) * d; }
   }
+  private static String plural(String k) { return k.equals("Kitap") ? "Kitaplar" : k.equals("Podcast") ? "Podcastler" : k.equals("Şarkı") ? "Şarkılar" : "Bültenler"; }
   private void dash(Canvas c, float a, float b, float y) { line.setPathEffect(new DashPathEffect(new float[] {5 * d, 4 * d}, 0)); c.drawLine(a, y, b, y, line); line.setPathEffect(null); }
   private static void middle(Canvas c, String t, float x, float y, Paint p) { c.drawText(t, x - p.measureText(t) / 2, y, p); }
 
@@ -596,23 +652,30 @@ final class DayView extends View {
   boolean tap(float x, float y, boolean hold) {
     if (host == null) return false;
     if (y > getHeight() - 58 * d) { if (!hold) tab(tabAt(x)); return true; }
+    if (receipt) {
+      if (!hold && y < 48 * d) {
+        float q = x / getWidth();
+        if (q < .28f) receipt = false; else if (q > .74f) { if (slips > 1) turn(q < .87f ? -1 : 1); } else { boolean back = q < .5f; if (back || !thisWeek()) { week.add(Calendar.DATE, back ? -7 : 7); slip = 0; } }
+      } else if (!hold) turn(x < getWidth() / 2f ? -1 : 1);
+      invalidate(); return true;
+    }
     if (open != null) {
       if (hold) return true;
-      boolean summary = !receipt && y > readY() + 64 * d && y < readY() + 128 * d;
-      if (y < 48 * d && x < getWidth() / 2f) { open = null; }
-      else if (receipt ? y < 48 * d : y > readY() && y < readY() + 64 * d) host.read(open);
-      else if (summary) { if (!summaries.containsKey(open.title)) host.summary(open); receipt = true; }
+      if (y < 48 * d && x < getWidth() / 2f) open = null;
+      else if (y > readY() && y < readY() + 64 * d) host.read(open);
+      else if (y > readY() + 64 * d && y < readY() + 128 * d) host.finished(open);
       invalidate(); return true;
     }
     if (y < 44 * d && x > getWidth() / 2f) { if (!hold) host.sync(); return true; }
     if (y > 92 * d && y < top() && x > getWidth() * .7f) { if (!hold) turn(x < getWidth() * .84f ? -1 : 1); return true; }
+    if (tab == 3 && y > 96 * d && y < top() && x < getWidth() * .6f) { if (!hold) receipt(true); return true; }
     if (tab == 1 && y > 96 * d && y < top() && x < getWidth() * .6f) {             // one week back or forward
       boolean back = x < getWidth() * .25f; if (!hold && (back || !thisWeek())) week.add(Calendar.DATE, back ? -7 : 7);
       invalidate(); return true;
     }
     for (int i = 0; i < hitBoxes.size(); i++) if (hitBoxes.get(i).contains(x, y)) {
       Item it = hitItems.get(i);
-      if (it.kind == SHELF) { if (!hold) open(it.book, false); }
+      if (it.kind == SHELF) { if (!hold) open(it.book); }
       else if (it.kind == LINKS) {
         Link k = x < getWidth() / 2f ? it.a : it.b;
         if (k != null && !hold) { if (k.url.equals(SETTINGS)) host.settings(); else host.web(k.url); }

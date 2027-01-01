@@ -104,7 +104,7 @@ public final class MainActivity extends Activity implements DayView.Host {
   }
 
   @Override public void read(DayView.Book k) { /* opens the EPUB in the Palma's reader, or the library page: after the design is approved */ }
-  @Override public void summary(DayView.Book k) { /* asks the data task for a summary: after the design is approved */ }
+  @Override public void finished(DayView.Book k) { k.percent = k.percent >= 100 ? 0 : 100; /* writing it to the week's receipt: after the design is approved */ }
   @Override public void habit(DayView.Habit h, String day) { if (!h.done.remove(day)) h.done.add(day); /* syncing: after the design is approved */ }
   @Override public void web(String url) { /* opens the live Dashboard page: after the design is approved */ }
 

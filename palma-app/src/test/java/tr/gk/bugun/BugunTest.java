@@ -46,7 +46,7 @@ public class BugunTest {
     v.host = new DayView.Host() {
       public void toggled(Briefing.Section s, Briefing.Row r, boolean c) { got.add(r.text + c); }
       public void sync() { got.add("sync"); } public void settings() { got.add("settings"); }
-      public void read(DayView.Book b) { got.add("read " + b.title); } public void summary(DayView.Book b) { got.add("summary " + b.title); } public void web(String u) { got.add(u); }
+      public void read(DayView.Book b) { got.add("read " + b.title); } public void finished(DayView.Book b) { got.add("finished " + b.title); } public void web(String u) { got.add(u); }
       public void habit(DayView.Habit h, String day) { got.add(h.name + day); }
     };
     v.draw(new Canvas(Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888)));
@@ -71,14 +71,25 @@ public class BugunTest {
     assertEquals(2, v.pageCount());
   }
 
-  @Test public void anItemComesOffTheShelfAndItsSummaryIsAReceipt() {
+  @Test public void anItemComesOffTheShelf() {
     DayView v = view(F); List<String> got = new ArrayList<>(); v.host = host(got);
-    v.books(Arrays.asList(new DayView.Book("Bültenler", "Bir", "G", "1 Ocak", 0), new DayView.Book("Bültenler", "İki", "G", "2 Ocak", 0)));
-    v.summaries(Collections.singletonMap("İki", Arrays.asList("Madde", "Kelime | 10"))); v.tab(3);
-    Canvas k = canvas(); v.draw(k); float y = (136 + 36 + 80) * 2;
-    v.tap(100, y, false); v.draw(k); v.tap(300, 1060, false); v.tap(300, 1190, false); v.draw(k);   // read, then a summary that is not there yet
-    v.tap(60, 50, false); v.draw(k); v.tap(350, y, false); v.draw(k); v.tap(300, 1190, false); v.draw(k); v.tap(700, 50, false);
-    assertEquals(Arrays.asList("read Bir", "summary Bir", "read İki"), got);
+    v.books(Arrays.asList(new DayView.Book("Bültenler", "Bir", "G", "1 Ocak", 0), new DayView.Book("Bültenler", "İki", "G", "2 Ocak", 0))); v.tab(3);
+    Canvas k = canvas(); v.draw(k); float y = (136 + 36 + 120) * 2;
+    v.tap(70, y, false); v.draw(k); v.tap(300, 1060, false); v.tap(300, 1190, false);
+    v.tap(60, 50, false); v.draw(k); v.tap(44 + 47 * 2 + 30, y, false); v.draw(k); v.tap(300, 1060, false);
+    assertEquals(Arrays.asList("read Bir", "finished Bir", "read İki"), got);
+  }
+
+  @Test public void theReceiptHoldsOneWeekAndNothingFallsOffALongOne() throws Exception {
+    DayView v = view(F); Calendar c = Calendar.getInstance(); c.set(2027, Calendar.JANUARY, 7); v.habits(new ArrayList<>(), c); v.host = host(new ArrayList<>());
+    List<DayView.Entry> l = new ArrayList<>();
+    l.add(new DayView.Entry("2027-01-03", "Kitap", "Geçen", "Hafta", 1)); l.add(new DayView.Entry("2027-01-04", "Kitap", "Pazartesi", "Yazar", 1)); l.add(new DayView.Entry("2027-01-10", "Kitap", "Pazar", "Yazar", 1));
+    for (int i = 0; i < 90; i++) l.add(new DayView.Entry("2027-01-05", "Şarkı", "Şarkı " + i, "Sanatçı", i % 5));
+    v.entries(l); v.tab(3); v.receipt(true); v.draw(canvas());
+    java.lang.reflect.Method m = DayView.class.getDeclaredMethod("ofWeek"); m.setAccessible(true); java.lang.reflect.Field n = DayView.class.getDeclaredField("slips"); n.setAccessible(true);
+    assertEquals(92, ((List<?>) m.invoke(v)).size()); assertEquals("Pazartesi - Yazar", ((DayView.Entry) ((List<?>) m.invoke(v)).get(0)).text); assertTrue((Integer) n.get(v) >= 4);
+    for (int i = 0; i < 6; i++) { v.turn(1); v.draw(canvas()); }
+    v.tap(300, 50, false); v.draw(canvas()); assertEquals(1, ((List<?>) m.invoke(v)).size()); assertEquals(1, n.get(v));
   }
 
   private static Canvas canvas() { return new Canvas(Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888)); }
@@ -99,9 +110,10 @@ public class BugunTest {
       String[] p = l.split("\\|", -1); DayView.Book k = new DayView.Book(p[0], p[1], p[2], p[3], Integer.parseInt(p[4])); books.add(k);
       if (p.length > 9) { k.color = Color.parseColor(p[5]); k.ink = Color.parseColor(p[6]); k.w = Float.parseFloat(p[7]); k.h = Float.parseFloat(p[8]); k.cover = p[9]; }
     }
-    File notes = new File(System.getProperty("ozet", "yok")); DayView.Book taken = books.get(0);
-    if (notes.exists()) { List<String> l = new ArrayList<>(Files.readAllLines(notes.toPath())); String t = l.remove(0); v.summaries(Collections.singletonMap(t, l)); for (DayView.Book k : books) if (k.title.equals(t)) taken = k; }
-    v.books(books); String nb = System.getProperty("defter", "");
+    DayView.Book taken = books.get(0);
+    File slip = new File(System.getProperty("fis", "yok")); List<DayView.Entry> heard = new ArrayList<>();
+    if (slip.exists()) for (String l : Files.readAllLines(slip.toPath())) { String[] p = l.split(" \\| "); if (p.length == 5) heard.add(new DayView.Entry(p[0], p[1], p[2], p[3], Integer.parseInt(p[4]))); }
+    v.entries(heard); v.books(books); String nb = System.getProperty("defter", "");
     v.links(Links.parse(nb.isEmpty() ? "G | Ay | not | https://example.com/a" : new String(Files.readAllBytes(Paths.get(nb)), "UTF-8")));
     File covers = new File(System.getProperty("kapaklar", "yok"));
     v.art = show -> { File f = new File(covers, show + ".png"); return f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null; };
@@ -117,8 +129,9 @@ public class BugunTest {
       }
     }
     v.tab(3);
-    for (int i = 0; i < 2; i++) {
-      v.open(taken, i == 1); Bitmap bmp = Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888); v.draw(new Canvas(bmp)); save(bmp, new File(out, "palma-3-x" + i + ".png"));
+    for (int i = 0; i < 3; i++) {
+      if (i == 2) v.turn(1); else if (i == 1) v.receipt(true); else v.open(taken);
+      Bitmap bmp = Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888); v.draw(new Canvas(bmp)); save(bmp, new File(out, "palma-3-x" + i + ".png"));
     }
   }
 
