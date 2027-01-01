@@ -9,6 +9,7 @@ P="${PLAYFAIR_TTF:-/tmp/PlayfairDisplay.ttf}"
 [ -f "$P" ] || curl -sSfo "$P" "https://raw.githubusercontent.com/google/fonts/main/ofl/playfairdisplay/PlayfairDisplay%5Bwght%5D.ttf"
 G="python3 tools/fontgen/gen_font.py"
 $G "$P" 160 Play160Digits src/fonts/Play160Digits.h digits wght=500
+$G "$P" 72 Play72Digits src/fonts/Play72Digits.h digits wght=600 lnum
 # "Sabah Brifingi" style
 $G $I/Inter-Medium.otf 18 InterMed18 src/fonts/InterMed18.h
 $G $I/Inter-Regular.otf 14 Inter14 src/fonts/Inter14.h

@@ -36,10 +36,16 @@ struct App {
   // and drawing agree on what fits.
   static constexpr int kTopNoIndicators = 150;
   static constexpr int kTopWithIndicators = 296;
-  static constexpr int kListBottom = 712;
+  static constexpr int kListBottom = 696;  // clear of "Aşağıda daha var"
   static constexpr int kRowH = 46;
   static constexpr int kSectionH = 40;
   static constexpr int kMeasureH = 30;  // one horizontal bar under a heading
+  static constexpr int kDebtExtraH = 34;  // the debt bar: a big number over a full-width bar
+  static constexpr int kHabitH = 35;    // a habit row: tighter than a task
+  static constexpr int kNumbersH = 62;  // a row of plain numbers (measures without a goal)
+  // Numbers side by side: up to four in one row, five or six as rows of three.
+  static constexpr int numbersPerRow(int n) { return n <= 0 ? 1 : n <= 4 ? n : n <= 6 ? 3 : 4; }
+  static constexpr int numberRows(int n) { return (n + numbersPerRow(n) - 1) / numbersPerRow(n); }
 
   TaskList tasks;
   Screen screen = Screen::List;
@@ -103,6 +109,8 @@ struct App {
   int measuresHeight(int i) const;
   // How many tasks fit on screen when the list starts at task `first` (>= 1).
   int rowsFrom(int first) const;
+  // Height of row i itself, without its heading.
+  int rowHeight(int i) const;
   // Whole minutes left, rounded up (25 ... 1, 0 when finished).
   int focusMinutesLeft(uint32_t nowMs) const;
 

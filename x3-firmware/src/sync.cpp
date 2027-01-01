@@ -11,7 +11,9 @@
 #include <new>
 
 #include "github_roots.h"
+#include "ota.h"
 #include "sync_logic.h"
+#include "version.h"
 
 namespace {
 
@@ -218,6 +220,42 @@ BookSyncResult syncBooks(const SyncSettings& s) {
   return res;
 }
 
+// The approved update, if it is newer than what runs: 1 = written, 0 = none, -1 = failed.
+int syncFirmware(const SyncSettings& s, bool powerOk, char* version, size_t versionSize, char* note, size_t noteSize) {
+  Release r;
+  {
+    String body;
+    const int code = github(s, "GET", "yazilim/x3-kur.txt", "application/vnd.github.raw+json", nullptr, body);
+    if (code != 200 || !parseRelease(body.c_str(), r) || compareVersions(r.version, X3_VERSION) <= 0) return 0;
+  }
+  if (!powerOk) {
+    snprintf(note, noteSize, "Güncelleme için şarja tak");
+    return -1;
+  }
+  NetworkClientSecure client;
+  HTTPClient http;
+  if (!beginGithub(http, client, s, true, "yazilim/x3.bin", "application/vnd.github.raw+json")) return -1;
+  http.setTimeout(20000);
+  const int code = http.GET();
+  bool ok = false;
+  if (code == 200) {
+    auto* fw = new (std::nothrow) FirmwareWriter();
+    if (fw != nullptr && fw->begin(r.size)) {
+      ok = http.writeToStream(fw) == static_cast<int>(r.size) && fw->finish(r.sha256);
+      if (!ok) fw->abort();
+    }
+    delete fw;
+  }
+  http.end();
+  Serial.printf("[x3] firmware %s: http %d %s\n", r.version, code, ok ? "ok" : "failed");
+  if (!ok) {
+    snprintf(note, noteSize, "Güncelleme inmedi");
+    return -1;
+  }
+  snprintf(version, versionSize, "%s", r.version);
+  return 1;
+}
+
 }  // namespace
 
 void loadSyncSettings(SyncSettings& s) {
@@ -254,7 +292,8 @@ uint32_t lastSyncMinutes() {
   return v;
 }
 
-SyncOutcome runSync(const SyncSettings& s, TaskList& tasks, const Library* lib, bool (*setClock)(const LocalTime&)) {
+SyncOutcome runSync(const SyncSettings& s, TaskList& tasks, const Library* lib, bool (*setClock)(const LocalTime&),
+                    bool powerOk) {
   SyncOutcome out;
   if (!s.configured()) {
     snprintf(out.message, sizeof out.message, "Eşitleme ayarlanmadı");
@@ -434,13 +473,19 @@ SyncOutcome runSync(const SyncSettings& s, TaskList& tasks, const Library* lib, 
   free(b64);
   free(put);
 
+  // 4) Last, when nothing else needs the memory: an approved firmware update.
+  char fwNote[40] = "";
+  if (pushed) syncFirmware(s, powerOk, out.newVersion, sizeof out.newVersion, fwNote, sizeof fwNote);
+
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);
 
   if (pushed) {
     out.ok = true;
-    char extra[32] = "";
-    if (out.booksAdded > 0) snprintf(extra, sizeof extra, " · %d yeni kitap", out.booksAdded);
+    char extra[44] = "";
+    if (out.newVersion[0]) snprintf(extra, sizeof extra, " · sürüm %s", out.newVersion);
+    else if (fwNote[0]) snprintf(extra, sizeof extra, " · %s", fwNote);
+    else if (out.booksAdded > 0) snprintf(extra, sizeof extra, " · %d yeni kitap", out.booksAdded);
     else if (out.booksFailed > 0) snprintf(extra, sizeof extra, " · %d kitap inmedi", out.booksFailed);
     if (haveTime) {
       snprintf(out.message, sizeof out.message, "Eşitlendi %02u:%02u%s", now.hour, now.minute, extra);

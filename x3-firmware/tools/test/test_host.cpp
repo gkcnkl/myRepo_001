@@ -126,7 +126,7 @@ static void testLongLineKeepsUtf8Whole() {
 
 static void testMaxTasks() {
   char f[2000] = "";
-  for (int i = 0; i < 40; ++i) strcat(f, "görev\n");
+  for (int i = 0; i < 50; ++i) strcat(f, "görev\n");
   TaskList t;
   t.parse(f, strlen(f));
   CHECK(t.count == TaskList::kMax);
@@ -143,6 +143,11 @@ static void testUtf8() {
   CHECK(memcmp(out, want2, sizeof want2) == 0);
   utf8ToFont("a€b", out, sizeof out);
   CHECK(strcmp(out, "a?b") == 0);
+  // Emoji are left out with their space (the fonts have none).
+  utf8ToFont("💵 Maaş", out, sizeof out);
+  CHECK(strcmp(out, "Maa\x89") == 0);
+  utf8ToFont("Kahve ☕️ molası 🎬", out, sizeof out);
+  CHECK(strcmp(out, "Kahve molas\x85 ") == 0);
   utf8ToFont("abcdef", out, 4);
   CHECK(strcmp(out, "abc") == 0);
 }
@@ -494,21 +499,64 @@ static void testWeather() {
   CHECK(!bad.weather.valid);
   TaskList many;
   char buf[1024] = "## Alışkanlıklar\n";
-  for (int i = 0; i < 14; ++i) {
+  for (int i = 0; i < 18; ++i) {
     char line[48];
     snprintf(line, sizeof line, "olcu: M%d | %d | 10 | x\n", i, i);
     strcat(buf, line);
   }
   many.parse(buf, strlen(buf));
-  CHECK(many.measureCount == TaskList::kMaxMeasures && TaskList::kMaxMeasures == 12);
+  CHECK(many.measureCount == TaskList::kMaxMeasures && TaskList::kMaxMeasures == 16);
 }
 
-static void testSixSections() {
+static // A briefing in the older layout: measures under the habits, tasks first.
+void testArrange() {
   TaskList t;
-  const char* f = "## A\n[ ] a\n## B\n[ ] b\n## C\n[ ] c\n## D\n[ ] d\n## E\n[ ] e\n## F\n[ ] f\n## G\n[ ] g\n";
+  const char* f =
+      "olcu: Önce | 1 | 2 | x\n## Yapılacaklar\n[ ] İş\n[x] İki\n## Mesajlar\n[ ] Ara\n## Takvim\n[ ] 20:15 | Kurs\n## Alışkanlıklar\n"
+      "olcu: Uyku | 400 | 420 | süre\nolcu: Su | - | 2500 | ml\nolcu: Borç | 900 | 1000 | ₺\n[ ] Günce\n## Dinlenecekler\n[ ] P: B\n";
   t.parse(f, strlen(f));
-  CHECK(t.sectionCount == 6 && strcmp(t.sections[5], "F") == 0);
+  const char* want[] = {"Takvim", "Yapılacaklar", "Mesajlar", "Alışkanlıklar", "Beslenme", "Ölçüler", "Dinlenecekler"};
+  CHECK(t.sectionCount == 7);
+  for (int i = 0; i < 7; ++i) CHECK(strcmp(t.sections[i], want[i]) == 0 || (i == 1 && strcmp(t.sections[1], "Mesajlar") == 0) || (i == 2 && strcmp(t.sections[2], "Yapılacaklar") == 0));
+  CHECK(strcmp(t.items[0].text, "Kurs") == 0);
+  CHECK(t.measuresIn(-1) == 1 && t.measuresIn(3) == 0 && t.measuresIn(4) == 1 && t.measuresIn(5) == 2);
+  CHECK(t.debtsIn(5) == 1 && t.debtsIn(4) == 0);
+  for (int i = 1; i < t.count; ++i) CHECK(t.items[i - 1].section <= t.items[i].section);
+  CHECK(t.activeCount() == 5 && t.doneCount() == 1);
+  char a[2048], b[2048];
+  t.serialize(a, sizeof a);
+  TaskList u;
+  u.parse(a, strlen(a));
+  u.serialize(b, sizeof b);
+  CHECK(strcmp(a, b) == 0);
+  CHECK(strstr(a, "## Ölçüler\nolcu: Uyku | 400 | 420 | süre\nolcu: Borç | 900 | 1000 | ₺\n") != nullptr);
+}
+
+void testSectionLimit() {
+  TaskList t;
+  const char* f = "## A\n[ ] a\n## B\n[ ] b\n## C\n[ ] c\n## D\n[ ] d\n## E\n[ ] e\n## F\n[ ] f\n## G\n[ ] g\n## H\n[ ] h\n## I\n[ ] i\n";
+  t.parse(f, strlen(f));
+  CHECK(t.sectionCount == TaskList::kMaxSections && strcmp(t.sections[7], "H") == 0);
   CHECK(t.items[5].section == 5);
+}
+
+static void testSupplements() {
+  TaskList t;
+  const char* f = "# gun: 2026-12-31\n## Yapılacaklar\n[ ] iş\n## Takviyeler\n[x] 10:00 | Birinci\n[ ] 14:00 | İkinci\n"
+                  "## Beslenme\nolcu: Protein | 80 | - | g\nolcu: Su | 900 | 3000 | ml\nolcu: Kalori | 1 | - | kcal\n"
+                  "olcu: Yağ | 1 | - | g\nolcu: Kafein | 1 | - | mg\nolcu: Karbonhidrat | 1 | - | g\n";
+  t.parse(f, strlen(f));
+  int done, total;
+  t.habitCounts(1, done, total);
+  CHECK(done == 1 && total == 2);
+  CHECK(t.isHabit(1) && strcmp(t.items[1].time, "10:00") == 0);
+  t.sortFinishedLast();
+  CHECK(t.items[1].done && !t.items[2].done);  // the clock order stays
+  CHECK(t.barsIn(2) == 1 && t.numbersIn(2) == 5);
+  CHECK(App::numbersPerRow(4) == 4 && App::numbersPerRow(5) == 3 && App::numberRows(5) == 2 && App::numberRows(0) == 0);
+  App a;
+  a.tasks = t;
+  CHECK(a.measuresHeight(3) == App::kMeasureH + 6 + 2 * App::kNumbersH);
 }
 
 static void testMeasures() {
@@ -517,15 +565,16 @@ static void testMeasures() {
                   "olcu: Bozuk | 5\nolcu: Hedefsiz | 5 | 0 | x\n[ ] Sağlık: rutin haftası\n";
   t.parse(f, strlen(f));
   CHECK(t.measureCount == 3);
-  CHECK(t.measures[0].section == -1 && t.measuresIn(0) == 2);
+  CHECK(t.measures[0].section == -1 && t.measuresIn(0) == 0 && t.measuresIn(1) == 1 && t.measuresIn(2) == 1);
   CHECK(t.measures[1].value == -1 && t.measures[1].goal == 2500 && strcmp(t.measures[1].unit, "ml") == 0);
   CHECK(t.measures[2].value == 3728 && strcmp(t.measures[2].label, "Adım") == 0);
   char out[512];
   t.serialize(out, sizeof out);
-  CHECK(strstr(out, "## Alışkanlıklar\nolcu: Su | - | 2500 | ml\nolcu: Adım | 3728 | 10000 | adım\n[ ] Sağlık") != nullptr);
+  CHECK(strstr(out, "## Alışkanlıklar\n[ ] Sağlık") != nullptr);
+  CHECK(strstr(out, "## Beslenme\nolcu: Su | - | 2500 | ml\n") && strstr(out, "## Ölçüler\nolcu: Adım | 3728 | 10000 | adım\n"));
   App a;
   a.tasks = t;
-  CHECK(a.measuresHeight(0) == 2 * App::kMeasureH + 6);
+  CHECK(a.measuresHeight(0) == 0 && a.measuresHeight(1) == App::kMeasureH + 6);
   char txt[48];
   measureText(t.measures[2], txt, sizeof txt);
   CHECK(strcmp(txt, "3.728 / 10.000 adım") == 0);
@@ -546,15 +595,54 @@ static void testMeasures() {
   CHECK(static_cast<unsigned char>(enc[0]) == 0x8F && enc[1] == '\0');
 }
 
+static void testHabitsAndNutrition() {
+  const char* f =
+      "# gun: 2026-12-31\n## Yapılacaklar\n[x] Rapor\n[ ] Fatura\n## Alışkanlıklar\n[x] Günce\n[ ] Akşam bakımı\n"
+      "## Beslenme\nolcu: Protein | 62 | 90 | g\nolcu: Kalori | 1240 | - | kcal\nolcu: Yağ | - | - | g\n"
+      "## Dinlenecekler\n[ ] Bölüm\n";
+  App a;
+  a.tasks.parse(f, strlen(f));
+  a.tasks.sortFinishedLast();
+  TaskList& t = a.tasks;
+  CHECK(strcmp(t.day, "2026-12-31") == 0);
+  CHECK(t.doneCount() == 1 && t.activeCount() == 3);  // habits are counted apart
+  int d, n;
+  t.habitCounts(1, d, n);
+  CHECK(d == 1 && n == 2);
+  CHECK(strcmp(t.items[2].text, "Günce") == 0);         // done, still first
+  CHECK(t.items[4].placeholder && t.items[4].section == 2);  // in its place, not at the end
+  CHECK(t.barsIn(2) == 1 && t.numbersIn(2) == 2);
+  CHECK(a.measuresHeight(4) == App::kMeasureH + 6 + App::kNumbersH);
+  char txt[48];
+  measureText(t.measures[1], txt, sizeof txt);
+  CHECK(strcmp(txt, "1.240 kcal") == 0);
+  a.selected = 3;
+  CHECK(a.onButton(Button::Confirm, 0).save && t.items[3].done);
+  a.onButton(Button::Confirm, 0);
+  CHECK(!t.items[3].done && !t.items[3].cancelled && !t.items[3].started);
+  a.onButton(Button::Confirm, 0);
+
+  char out[1024];
+  t.serialize(out, sizeof out);
+  CHECK(strstr(out, "# gun: 2026-12-31\n") && strstr(out, "olcu: Kalori | 1240 | - | kcal\nolcu: Yağ | - | - | g\n"));
+  TaskList today, tomorrow;
+  const char* g1 = "# gun: 2026-12-31\n## Alışkanlıklar\n[ ] Akşam bakımı\n";
+  const char* g2 = "# gun: 2027-01-01\n## Yapılacaklar\n[ ] Rapor\n## Alışkanlıklar\n[ ] Akşam bakımı\n";
+  today.parse(g1, strlen(g1));
+  tomorrow.parse(g2, strlen(g2));
+  CHECK(mergeDoneMarks(today, t) == 1 && today.items[0].done);
+  CHECK(mergeDoneMarks(tomorrow, t) == 1 && tomorrow.items[0].done && !tomorrow.items[1].done);
+}
+
 static void testMeasuresOnlySection() {
   TaskList t;
-  const char* f = "## Günün akışı\n[ ] 09:00 | Toplantı\n## Alışkanlıklar\nolcu: Uyku | 410 | 420 | dk\nolcu: Adım | 5 | 10 | adım\n";
+  const char* f = "## Günün akışı\n[ ] 09:00 | Toplantı\n## Ölçüler\nolcu: Uyku | 410 | 420 | dk\nolcu: Adım | 5 | 10 | adım\n";
   t.parse(f, strlen(f));
   CHECK(t.count == 2 && t.items[1].placeholder && t.items[1].section == 1);
   CHECK(t.activeCount() == 1 && t.doneCount() == 0);
   char out[512];
   t.serialize(out, sizeof out);
-  CHECK(strstr(out, "## Alışkanlıklar\nolcu: Uyku | 410 | 420 | dk\nolcu: Adım | 5 | 10 | adım\n") != nullptr);
+  CHECK(strstr(out, "## Ölçüler\nolcu: Uyku | 410 | 420 | dk\nolcu: Adım | 5 | 10 | adım\n") != nullptr);
   CHECK(strstr(out, "[ ] \n") == nullptr);  // no empty task line
   App a;
   a.tasks = t;
@@ -714,6 +802,22 @@ static void testBookSync() {
   delete lib;
 }
 
+static void testFirmwareRelease() {
+  const char* sum = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+  char line[120];
+  snprintf(line, sizeof line, "0.30.1 1972624 %s\n", sum);
+  Release r;
+  CHECK(parseRelease(line, r) && strcmp(r.version, "0.30.1") == 0 && r.size == 1972624 && strcmp(r.sha256, sum) == 0);
+  CHECK(!parseRelease("0.30.1 1972624 abc", r) && !parseRelease("", r) && !parseRelease("yok", r));
+  CHECK(compareVersions("0.9.1", "0.10.0") < 0 && compareVersions("0.29.0", "0.29.0") == 0);
+  CHECK(compareVersions("0.29", "0.29.0") == 0 && compareVersions("1.0", "0.99.9") > 0);
+  MarkerScan m;  // split across pieces, after a false start
+  m.feed(reinterpret_cast<const uint8_t*>("..x3-bux3-bug"), 13, "x3-bugun-surum");
+  CHECK(!m.found);
+  m.feed(reinterpret_cast<const uint8_t*>("un-surum 1"), 10, "x3-bugun-surum");
+  CHECK(m.found);
+}
+
 static void testEmptyList() {
   App a;
   CHECK(!a.onButton(Button::Confirm, 0).save);
@@ -856,6 +960,7 @@ int main() {
   testFocusFlow();
   testFocusCancel();
   testIdleSleep();
+  testFirmwareRelease();
   testEmptyList();
   testWifiFlow();
   testSyncLogic();
@@ -864,8 +969,11 @@ int main() {
   testCancel();
   testSortFinished();
   testMeasures();
-  testSixSections();
+  testArrange();
+  testSectionLimit();
+  testSupplements();
   testWeather();
+  testHabitsAndNutrition();
   testMeasuresOnlySection();
   testLibraryModel();
   testShelfLayout();

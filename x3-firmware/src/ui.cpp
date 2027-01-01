@@ -11,6 +11,8 @@
 #include "fonts/Play18.h"
 #include "fonts/Play26.h"
 #include "fonts/Play46.h"
+#include "fonts/Play72Digits.h"
+#include "fonts/SceneNight.h"
 #include "text.h"
 
 #include <qrcode.h>
@@ -18,8 +20,8 @@
 // Visual language of the "Sabah Brifingi" artifact, translated to 1-bit
 // e-ink: Playfair Display for titles, numbers and times; Inter for body text;
 // letter-spaced uppercase labels; a 2px rule under the masthead, 1px rules
-// under section headings and dotted hairlines (the artifact's light gray)
-// between rows; round check marks; a status bar at the bottom.
+// over section headings (as in the 2027 Dashboard) and dotted hairlines (the artifact's light gray)
+// between rows; round check marks, filled when done; a status bar at the bottom.
 namespace ui {
 namespace {
 
@@ -155,10 +157,10 @@ void vHairline(Adafruit_GFX& g, int16_t x, int16_t y, int16_t h) {
   for (int16_t i = 0; i < h; i += 3) g.drawPixel(x, y + i, 1);
 }
 
-// Section heading: uppercase label + 1px rule.
+// Section heading, as on the Dashboard: a 1px rule with the uppercase label under it.
 void sectionHeading(Adafruit_GFX& g, const char* utf8, int16_t y) {
+  g.drawFastHLine(kM, y - 20, kW - 2 * kM, 1);
   label(g, utf8, kM, y);
-  g.drawFastHLine(kM, y + 7, kW - 2 * kM, 1);
 }
 
 // Big number with an uppercase caption under it, right-aligned at `right`.
@@ -289,11 +291,11 @@ void bigWeatherIcon(Adafruit_GFX& g, const char* kind, int16_t cx, int16_t cy) {
   }
 }
 
-// Masthead: eyebrow, serif title, counts on the right, 2px rule, dateline.
-void masthead(Adafruit_GFX& g, const App& app, const char* eyebrow, const char* title, bool showCounts,
+// Masthead: serif title, counts on the right, 2px rule, dateline.
+void masthead(Adafruit_GFX& g, const App& app, const char* title, bool showCounts,
               bool showSubtitle = true, const char* dateline = nullptr) {
-  label(g, eyebrow, kM, 26);
-  // The briefing's age at the right of the top line; inverted once stale.
+  // No small label above the title, as on the Dashboard.
+  // The briefing's age at the right of the top line; underlined once stale.
   // Not while the bar below says "Eşitlendi ..." (right after a sync).
   if (showCounts && app.syncConfigured && strncmp(app.syncNote, "Eşitlendi", strlen("Eşitlendi")) != 0) {
     char age[40];
@@ -302,8 +304,8 @@ void masthead(Adafruit_GFX& g, const App& app, const char* eyebrow, const char* 
       Encoded e(age, true);
       const uint16_t w = trackedWidth(&InterSemi12, e.s, 2);
       const int16_t x = kW - kM - w;
-      if (stale) g.fillRoundRect(x - 6, 26 - 16, w + 12, 22, 4, 1);
-      drawTracked(g, &InterSemi12, e.s, x, 26, 2, stale ? 0 : 1);
+      drawTracked(g, &InterSemi12, e.s, x, 24, 2, 1);
+      if (stale) g.fillRect(x, 30, w, 3, 1);
     }
   }
 
@@ -314,13 +316,28 @@ void masthead(Adafruit_GFX& g, const App& app, const char* eyebrow, const char* 
     snprintf(v, sizeof v, "%d/%d", app.tasks.doneCount(), app.tasks.activeCount());
     countsLeft = countCell(g, v, "tamam", countsLeft) - 18;
   }
-  text(g, &Play46, title, kM - 2, 82, countsLeft - kM);
+  // A title that starts with a day number ("31 Aralık") is set as on the
+  // Dashboard's day page: a big numeral, the weekday and month beside it.
+  const bool day = title[0] >= '0' && title[0] <= '9' && dateline != nullptr && dateline[0];
+  if (day) {
+    char num[3] = {title[0], title[1] >= '0' && title[1] <= '9' ? title[1] : '\0', '\0'};
+    drawEnc(g, &Play72Digits, num, kM - 2, 89, 1);
+    const int16_t x = kM + widthOf(g, &Play72Digits, num) + 12;
+    const char* month = title + strlen(num);
+    while (*month == ' ') ++month;
+    text(g, &Play26, dateline, x, 62, countsLeft - x);
+    text(g, &InterMed18, month, x, 86, countsLeft - x);
+  } else {
+    text(g, &Play46, title, kM - 2, 82, countsLeft - kM);
+  }
 
   g.fillRect(kM, 98, kW - 2 * kM, 2, 1);
 
   // Dateline: date in caps, then the subtitle.
   char date[64];
-  if (dateline != nullptr && dateline[0]) {
+  if (day) {
+    date[0] = '\0';  // already beside the numeral
+  } else if (dateline != nullptr && dateline[0]) {
     Encoded d(dateline, true);
     snprintf(date, sizeof date, "%s", d.s);
   } else if (app.dateText[0]) {
@@ -345,7 +362,7 @@ void masthead(Adafruit_GFX& g, const App& app, const char* eyebrow, const char* 
     rightEnd = cx - 26;
   }
   if (showSubtitle && app.tasks.subtitle[0]) {
-    const int16_t x = kM + trackedWidth(&InterSemi12, date, 1) + 14;
+    const int16_t x = date[0] ? kM + trackedWidth(&InterSemi12, date, 1) + 14 : kM;
     text(g, &Inter14, app.tasks.subtitle, x, 124, rightEnd - x);
   }
 }
@@ -399,20 +416,23 @@ void indicatorGrid(Adafruit_GFX& g, const TaskList& t) {
   hairline(g, kM, bottom, kW - 2 * kM);
 }
 
+// An empty bar: a hairline along the foot, no frame.
+void track(Adafruit_GFX& g, int16_t x, int16_t y, int16_t w, int16_t h) {
+  for (int16_t i = 0; i < w; i += 3) g.fillRect(x + i, y + h - 2, 2, 2, 1);
+}
+
 // One measure: label on the left, a horizontal bar, "value / goal unit" on
-// the right; an outlined empty bar and "veri yok" when there is no data.
+// the right; a bare track and "veri yok" when there is no data.
 void measureBar(Adafruit_GFX& g, const Measure& m, int16_t y) {
   const int16_t labelW = 118, valueW = 176;
-  const int16_t bx = kM + labelW, bw = kW - kM - valueW - bx - 10, by = y + 11, bh = 10;
+  const int16_t bx = kM + labelW, bw = kW - kM - valueW - bx - 10, by = y + 9, bh = 12;
   text(g, &Inter14, m.label, kM, y + 20, labelW - 8, 1);
-  g.drawRect(bx, by, bw, bh, 1);
+  track(g, bx, by, bw, bh);
   char right[40];
-  if (m.value < 0) {
-    for (int16_t x = bx + 3; x < bx + bw - 1; x += 6) g.drawPixel(x, by + bh / 2, 1);  // dotted: empty
-  } else {
+  if (m.value >= 0) {
     const long cap = m.value > m.goal ? m.goal : m.value;
-    const int16_t fill = static_cast<int16_t>((bw - 4) * cap / m.goal);
-    if (fill > 0) g.fillRect(bx + 2, by + 2, fill, bh - 4, 1);
+    const int16_t fill = static_cast<int16_t>(bw * cap / m.goal);
+    if (fill > 0) g.fillRect(bx, by, fill, bh, 1);
     if (m.value >= m.goal) g.fillRect(bx + bw + 3, by, 3, bh, 1);  // goal reached: a tick at the end
   }
   measureText(m, right, sizeof right);
@@ -421,10 +441,60 @@ void measureBar(Adafruit_GFX& g, const Measure& m, int16_t y) {
   drawEnc(g, &Inter14, e.s, kW - kM - static_cast<int16_t>(widthOf(g, &Inter14, e.s)), y + 20, 1);
 }
 
+// What is left to pay: a big number over a bar as wide as the page. The black
+// part is the debt that remains, the bare track what has been paid.
+void debtBar(Adafruit_GFX& g, const Measure& m, int16_t y) {
+  text(g, &Inter14, "Kalan borç", kM, y + 24);
+  Measure own = m;
+  own.goal = 0;
+  char v[40];
+  measureText(own, v, sizeof v);
+  Encoded e(v);
+  drawEnc(g, &Play18, e.s, kW - kM - static_cast<int16_t>(widthOf(g, &Play18, e.s)), y + 26, 1);
+  const int16_t w = kW - 2 * kM, by = y + 38, bh = 14;
+  const bool left = m.value < m.goal;
+  const int16_t black = left ? static_cast<int16_t>(static_cast<int64_t>(w) * m.value / m.goal) : w;
+  track(g, kM, by, w, bh);
+  g.fillRect(kM + w - black, by, black, bh, 1);
+  if (left) {
+    char paid[32];
+    snprintf(paid, sizeof paid, "%%%d kapandı", static_cast<int>(static_cast<int64_t>(m.goal - m.value) * 100 / m.goal));
+    text(g, &Inter14, paid, kM + 96, y + 24);
+  }
+}
+
+// Measures without a goal: serif numbers side by side, the name under each.
+void numberRow(Adafruit_GFX& g, const TaskList& t, int section, int16_t y) {
+  const int n = t.numbersIn(section);
+  const int perRow = App::numbersPerRow(n);
+  const int16_t cellW = (kW - 2 * kM) / perRow;
+  int k = 0;
+  for (int m = 0; m < t.measureCount; ++m) {
+    const Measure& me = t.measures[m];
+    if (me.section != section || me.goal > 0) continue;
+    const int16_t x = kM + (k % perRow) * cellW + (k % perRow ? 12 : 0);
+    const int16_t top = y + k / perRow * App::kNumbersH;
+    char v[40];
+    measureText(me, v, sizeof v);
+    if (me.value < 0) snprintf(v, sizeof v, "-");
+    if (k % perRow) vHairline(g, x - 12, top + 6, App::kNumbersH - 14);
+    text(g, &Play18, v, x, top + 26, cellW - 16);
+    text(g, &Inter14, me.label, x, top + 47, cellW - 16);
+    ++k;
+  }
+}
+
 void checkCircle(Adafruit_GFX& g, int16_t cx, int16_t cy, bool done, uint16_t ink, bool cancelled = false,
                  bool started = false) {
   g.drawCircle(cx, cy, 9, ink);
-  if (done) g.fillCircle(cx, cy, 4, ink);
+  if (done) {  // filled, with the tick cut out
+    const uint16_t bg = ink ? 0 : 1;
+    g.fillCircle(cx, cy, 9, ink);
+    for (int t = 0; t < 2; ++t) {
+      g.drawLine(cx - 4, cy + t, cx - 1, cy + 3 + t, bg);
+      g.drawLine(cx - 1, cy + 3 + t, cx + 4, cy - 3 + t, bg);
+    }
+  }
   if (started) {  // a "/" inside the ring: begun, not finished
     g.drawLine(cx - 4, cy + 5, cx + 4, cy - 5, ink);
     g.drawLine(cx - 3, cy + 5, cx + 5, cy - 5, ink);
@@ -458,9 +528,9 @@ void drawList(Adafruit_GFX& g, const App& app, bool sleeping) {
     const char* dayMonth = comma + 1;
     while (*dayMonth == ' ') ++dayMonth;
     char wd[24];
-    masthead(g, app, t.eyebrow[0] ? t.eyebrow : "Günlük brifing", dayMonth, true, true, weekdayOf(app, wd, sizeof wd));
+    masthead(g, app, dayMonth, true, true, weekdayOf(app, wd, sizeof wd));
   } else {
-    masthead(g, app, t.eyebrow[0] ? t.eyebrow : "Günlük brifing", t.title[0] ? t.title : "Bugün", true);
+    masthead(g, app, t.title[0] ? t.title : "Bugün", true);
   }
   if (t.indicatorCount > 0 && app.scroll == 0) indicatorGrid(g, t);  // first screen only
 
@@ -476,38 +546,57 @@ void drawList(Adafruit_GFX& g, const App& app, bool sleeping) {
   int16_t y = app.listTop();
   const int shown = app.rowsFrom(app.scroll);
   const int last = app.scroll + shown < t.count ? app.scroll + shown : t.count;
-  if (app.scroll > 0) label(g, "yukarıda daha var", kW - kM, y - 4, 2);
+  if (app.scroll > 0) {
+    // On the first heading's line, clear of the weather above the rule.
+    const bool heading = app.needsHeading(app.scroll, app.scroll);
+    label(g, "yukarıda daha var", kW - kM, heading ? y + 30 : y - 4, 2);
+  }
   for (int i = app.scroll; i < last; ++i) {
     const Task& task = t.items[i];
     const bool sel = !sleeping && i == app.selected;
     if (app.needsHeading(i, app.scroll)) {
-      if (task.placeholder && sel) {  // the measures block is selected: inverted heading
-        g.fillRect(kM - 10, y + 6, kW - 2 * kM + 20, App::kSectionH - 8, 1);
-        label(g, t.sections[task.section], kM, y + 26, 0, 0);
+      if (task.placeholder && sel) {  // the measures block is selected
+        sectionHeading(g, t.sections[task.section], y + 30);
+        g.fillRect(kM, y + 36, kW - 2 * kM, 4, 1);
       } else {
-        sectionHeading(g, t.sections[task.section], y + 26);
+        char head[64];
+        snprintf(head, sizeof head, "%s", t.sections[task.section]);
+        int hd, ht;
+        t.habitCounts(task.section, hd, ht);
+        if (ht > 0) snprintf(head, sizeof head, "%s · %d/%d", t.sections[task.section], hd, ht);
+        sectionHeading(g, head, y + 30);
       }
       y += App::kSectionH;
       if (app.measuresHeight(i) > 0) {
         for (int m = 0; m < t.measureCount; ++m) {
-          if (t.measures[m].section != task.section) continue;
-          measureBar(g, t.measures[m], y);
+          if (t.measures[m].section != task.section || t.measures[m].goal <= 0) continue;
+          if (TaskList::isDebt(t.measures[m])) {
+            debtBar(g, t.measures[m], y);
+            y += App::kDebtExtraH;
+          } else {
+            measureBar(g, t.measures[m], y);
+          }
           y += App::kMeasureH;
         }
-        y += 6;
+        if (t.barsIn(task.section) > 0) y += 6;
+        if (t.numbersIn(task.section) > 0) {
+          numberRow(g, t, task.section, y);
+          y += App::numberRows(t.numbersIn(task.section)) * App::kNumbersH;
+        }
       }
     }
     if (task.placeholder) continue;
-    const uint16_t ink = sel ? 0 : 1;
-    if (sel) g.fillRect(kM - 10, y + 1, kW - 2 * kM + 20, App::kRowH - 2, 1);
+    const int16_t rowH = app.rowHeight(i);
+    const int16_t base = y + rowH / 2 + 6;  // text baseline
+    const uint16_t ink = 1;
 
-    checkCircle(g, kM + 9, y + App::kRowH / 2, task.done, ink, task.cancelled, task.started);
+    checkCircle(g, kM + 9, y + rowH / 2, task.done, ink, task.cancelled, task.started);
     int16_t tx = kM + 30;
     bool sectionTime = false;  // align times only where the section has any
     for (int k = 0; k < t.count; ++k)
       sectionTime |= t.items[k].section == task.section && t.items[k].time[0] != '\0';
     if (anyTime && sectionTime) {
-      if (task.time[0]) text(g, &Play18, task.time, tx, y + 29, kTimeColW - 8, ink);
+      if (task.time[0]) text(g, &Play18, task.time, tx, base, kTimeColW - 8, ink);
       tx += kTimeColW;
     }
     // Overdue marks: a leading run of "!" (one per day late) is drawn as
@@ -527,13 +616,14 @@ void drawList(Adafruit_GFX& g, const App& app, bool sleeping) {
     }
     Encoded e(body);
     fitWidth(g, &InterMed18, e.s, kW - kM - tx);
-    drawEnc(g, &InterMed18, e.s, tx, y + 29, ink);
-    if (task.done || task.cancelled) g.drawFastHLine(tx, y + 23, widthOf(g, &InterMed18, e.s), ink);
-    if (task.cancelled) g.drawFastHLine(tx, y + 24, widthOf(g, &InterMed18, e.s), ink);  // bolder: cancelled
-    if (!sel) hairline(g, kM, y + App::kRowH - 1, kW - 2 * kM);
-    y += App::kRowH;
+    drawEnc(g, &InterMed18, e.s, tx, base, ink);
+    if (task.done || task.cancelled) g.drawFastHLine(tx, base - 6, widthOf(g, &InterMed18, e.s), ink);
+    if (task.cancelled) g.drawFastHLine(tx, base - 5, widthOf(g, &InterMed18, e.s), ink);  // bolder: cancelled
+    if (sel) g.fillRect(kM, y + rowH - 4, kW - 2 * kM, 4, 1);  // chosen: a heavy line under the row
+    else hairline(g, kM, y + rowH - 1, kW - 2 * kM);
+    y += rowH;
   }
-  if (last < t.count) label(g, "aşağıda daha var", kW - kM, App::kListBottom + 4, 2);
+  if (last < t.count) label(g, "aşağıda daha var", kW - kM, 716, 2);
 
   char wd[24];
   char done[24];
@@ -560,7 +650,7 @@ void drawFocus(Adafruit_GFX& g, const App& app, uint32_t nowMs) {
   g.fillScreen(0);
   char elapsed[16];
   snprintf(elapsed, sizeof elapsed, "%lu", static_cast<unsigned long>(app.focusElapsed(nowMs) / 60000));
-  masthead(g, app, "Odak seansı · 25 dk", "Odak", false);
+  masthead(g, app, "Odak", false);
   countCell(g, elapsed, "dk geçti", kW - kM);
 
   sectionHeading(g, "Şu anki görev", 166);
@@ -578,30 +668,30 @@ void drawFocus(Adafruit_GFX& g, const App& app, uint32_t nowMs) {
   snprintf(minutes, sizeof minutes, "%d", app.focusMinutesLeft(nowMs));
   g.setFont(&Play160Digits);
   g.setTextColor(1);
-  g.setCursor((kW - widthOf(g, &Play160Digits, minutes)) / 2, 470);
+  g.setCursor((kW - widthOf(g, &Play160Digits, minutes)) / 2, 420);
   g.print(minutes);
-  label(g, "dakika kaldı", 0, 540, 1);
+  label(g, "dakika kaldı", 0, 480, 1);
 
   const int total = static_cast<int>(App::kFocusMs / 1000);
   const int done = static_cast<int>(app.focusElapsed(nowMs) / 1000);
   const int16_t bx = kM + 40, bw = kW - 2 * kM - 80;
-  g.drawRect(bx, 572, bw, 8, 1);
-  if (done > 0) g.fillRect(bx, 572, static_cast<int16_t>(static_cast<int32_t>(bw) * done / total), 8, 1);
+  track(g, bx, 504, bw, 12);
+  if (done > 0) g.fillRect(bx, 504, static_cast<int16_t>(static_cast<int32_t>(bw) * done / total), 12, 1);
 
   if (app.focusPaused) {
-    // The artifact's pill, as an outlined capsule.
     Encoded p("Duraklatıldı", true);
     const uint16_t w = trackedWidth(&InterSemi12, p.s, 2) + 24;
-    g.drawRoundRect((kW - w) / 2, 610, w, 26, 13, 1);
-    drawTracked(g, &InterSemi12, p.s, (kW - w) / 2 + 12, 628, 2, 1);
+    g.fillRect((kW - w) / 2 + 12, 558, w - 24, 3, 1);
+    drawTracked(g, &InterSemi12, p.s, (kW - w) / 2 + 12, 552, 2, 1);
   }
+  g.drawBitmap((kW - kSceneNightW) / 2, kBarTop - kSceneNightH - 12, kSceneNight, kSceneNightW, kSceneNightH, 1);
 
   statusBar(g, app.focusPaused ? "Tamam · devam" : "Tamam · duraklat", "Geri · iptal", nullptr);
 }
 
 void drawFocusDone(Adafruit_GFX& g, const App& app) {
   g.fillScreen(0);
-  masthead(g, app, "Odak seansı bitti", "Süre doldu", false);
+  masthead(g, app, "Süre doldu", false);
   countCell(g, "25", "dk odak", kW - kM);
 
   sectionHeading(g, "Görev", 166);
@@ -620,7 +710,7 @@ void drawFocusDone(Adafruit_GFX& g, const App& app) {
 
 void drawWifi(Adafruit_GFX& g, const App& app) {
   g.fillScreen(0);
-  masthead(g, app, "WI-FI aktarım", "Bağlan", false);
+  masthead(g, app, "Bağlan", false);
 
   sectionHeading(g, "1 · Telefon kamerasıyla okut", 166);
   // Standard Wi-Fi QR payload: phones offer to join the network directly.
@@ -663,7 +753,7 @@ void drawWifi(Adafruit_GFX& g, const App& app) {
     Encoded e(app.wifiStatus, true);
     fitWidth(g, &InterSemi12, e.s, kW - 2 * kM - 30);
     const uint16_t w = trackedWidth(&InterSemi12, e.s, 2) + 24;
-    g.drawRoundRect((kW - w) / 2, 650, w, 26, 13, 1);
+    g.fillRect((kW - w) / 2 + 12, 674, w - 24, 3, 1);
     drawTracked(g, &InterSemi12, e.s, (kW - w) / 2 + 12, 668, 2, 1);
   }
 
@@ -824,9 +914,7 @@ void drawLibrary(Adafruit_GFX& g, const App& app) {
   const BookInfo* reading[Library::kMax];
   const int readingCount = lib.inProgress(reading, Library::kMax);
 
-  char eyebrow[48];
-  snprintf(eyebrow, sizeof eyebrow, "GK'nin kitaplığı · %d okunuyor", readingCount);
-  masthead(g, app, eyebrow, "Kitaplık", false, false);
+  masthead(g, app, "Kitaplık", false, false);
   {
     char v[8];
     int16_t left = kW - kM;
@@ -864,7 +952,7 @@ void drawLibrary(Adafruit_GFX& g, const App& app) {
   const int16_t dy = ShelfLayout::kTop + ShelfLayout::kShelves * ShelfLayout::kShelfH + 6;
   if (app.libSelected < lib.count) {
     const BookInfo& b = lib.books[app.libSelected];
-    sectionHeading(g, "Seçili kitap", dy + 10);
+    label(g, "Seçili kitap", kM, dy + 10);  // the shelf board above is its rule
     text(g, &Play26, b.title, kM, dy + 44, kW - 2 * kM);
     char line[160];
     char stamp[24];
@@ -880,14 +968,14 @@ void drawLibrary(Adafruit_GFX& g, const App& app) {
     else snprintf(line, sizeof line, "%s%shenüz açılmadı", b.author, b.author[0] ? " · " : "");
     text(g, &InterMed18, line, kM, dy + 72, kW - 2 * kM);
   } else {
-    sectionHeading(g, "Kitap ekle", dy + 10);
+    label(g, "Kitap ekle", kM, dy + 10);
     text(g, &InterMed18, "TAMAM: Wi-Fi'ı açar; telefondan EPUB ya da TXT yükle.", kM, dy + 44, kW - 2 * kM);
     if (lib.count == 0) text(g, &InterMed18, "Raflar şimdilik boş.", kM, dy + 70, kW - 2 * kM);
   }
   if (app.libStatus[0] && app.libSelected >= lib.count) text(g, &InterMed18, app.libStatus, kM, dy + 84, kW - 2 * kM);
 
-  char left[24];
-  snprintf(left, sizeof left, "%d kitap", lib.count);
+  char left[40];
+  snprintf(left, sizeof left, "%d kitap · %d okunuyor", lib.count, readingCount);
   char wd[24];
   statusBar(g, left, weekdayOf(app, wd, sizeof wd), "SOL/SAĞ kitap  ·  YUKARI/AŞAĞI raf  ·  TAMAM oku  ·  GERİ brifing");
 }
@@ -928,11 +1016,10 @@ void drawLendingCard(Adafruit_GFX& g, const App& app) {
     if (b.author[0]) text(g, &Inter14, b.author, x0, y + 48, x1 - x0 - 10);
     char stamp[24];
     formatStamp(b.started, stamp, sizeof stamp);
-    // Date as a rubber stamp: serif in a thin box.
+    // The day it was started, in serif.
     Encoded st(stamp);
     const uint16_t sw = widthOf(g, &Play18, st.s);
     const int16_t sx = x1 + (x2 - x1 - sw) / 2;
-    g.drawRoundRect(sx - 6, y + 14, sw + 12, 28, 4, 1);
     drawEnc(g, &Play18, st.s, sx, y + 34, 1);
     char pct[8];
     snprintf(pct, sizeof pct, "%u", b.percent);
@@ -975,7 +1062,7 @@ void drawReaderFooter(Adafruit_GFX& g, const char* chapter, uint8_t percent, uin
 
 void drawReaderMessage(Adafruit_GFX& g, const App& app, const char* title, const char* message) {
   g.fillScreen(0);
-  masthead(g, app, "Kitaplık", "Okuyucu", false, false);
+  masthead(g, app, "Okuyucu", false, false);
   textCentered(g, &Play26, title, 380);
   textCentered(g, &Inter14, message, 414);
 }

@@ -17,9 +17,14 @@
 //                                          sis, yagmur, kar, firtina), min, max °C
 //   olcu: Adım | 3728 | 10000 | adım       a measure drawn as a horizontal bar
 //                                          under its section heading (value "-"
-//                                          = no data; up to 12). A section
-//                                          with measures but no tasks gets
-//                                          a placeholder row at the end
+//                                          = no data; up to 16). Goal "-" = no
+//                                          goal: only the number is shown. A
+//                                          section with measures but no tasks
+//                                          gets a placeholder row in its place
+//   ## Alışkanlıklar                       tasks under this heading are habits:
+//                                          done or not, counted on their own
+//   # gun: 2026-12-31                      the day the file is for; habit marks
+//                                          are not carried over to another day
 //   plain line                             open task
 //   # comment / blank                      ignored
 struct Task {
@@ -45,7 +50,7 @@ struct Measure {
   char label[24];
   char unit[12];
   int32_t value;  // -1 = no data
-  int32_t goal;   // > 0
+  int32_t goal;   // > 0, or 0 = no goal (a plain number)
   int8_t section; // -1 = before any heading
 };
 
@@ -61,11 +66,12 @@ struct Weather {
 };
 
 struct TaskList {
-  static constexpr int kMax = 30;
+  static constexpr int kMax = 40;
   static constexpr int kMaxIndicators = 3;
-  static constexpr int kMaxSections = 6;
-  static constexpr int kMaxMeasures = 12;
+  static constexpr int kMaxSections = 8;
+  static constexpr int kMaxMeasures = 16;
 
+  char day[12] = "";  // "2026-12-31", "" when the file does not say
   char eyebrow[64] = "";
   char title[48] = "";
   char subtitle[96] = "";
@@ -80,6 +86,16 @@ struct TaskList {
   int measureCount = 0;
   // How many measures belong to section `s`.
   int measuresIn(int s) const;
+  // The same, only those with a goal (bars) or without one (plain numbers).
+  int barsIn(int s) const;
+  int numbersIn(int s) const { return measuresIn(s) - barsIn(s); }
+  // Is section `s` the habit list? Its rows are not part of the task total.
+  bool isHabitSection(int s) const;
+  bool isHabit(int i) const { return isHabitSection(items[i].section) && !items[i].placeholder; }
+  // "Borç" is drawn larger than the other bars.
+  static bool isDebt(const Measure& m);
+  int debtsIn(int s) const;
+  void habitCounts(int s, int& done, int& total) const;
 
   int doneCount() const;
   // Tasks that still count (not cancelled): the "x / n" total.
@@ -94,6 +110,12 @@ struct TaskList {
   // truncating at bufSize-1.
   size_t serialize(char* buf, size_t bufSize) const;
   void loadSample();
+
+ private:
+  // The Dashboard's order: calendar, tasks, supplements, habits, nutrition,
+  // measures, podcasts. Measures an older file keeps under the habits move to
+  // the last two; sections with other names stay after the calendar.
+  void arrange();
 };
 
 extern const char kSampleTasksFile[];

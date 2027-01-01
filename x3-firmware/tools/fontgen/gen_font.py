@@ -8,6 +8,7 @@ Glyphs are rendered with Pillow and thresholded to 1 bit.
 Usage: gen_font.py <font-file> <pixel-size> <symbol-name> <out.h> [options...]
   digits     only 0-9 and ':' (for big numbers)
   wght=500   weight for variable fonts
+  lnum       lining figures (all digits the height of capitals)
 """
 import sys
 
@@ -33,6 +34,7 @@ def main():
     for o in opts:
         if o.startswith("wght="):
             font.set_variation_by_axes([int(o[5:])])
+    features = ["lnum"] if "lnum" in opts else None  # needs Pillow with raqm
     ascent, descent = font.getmetrics()
 
     bits, glyphs = [], []
@@ -46,10 +48,10 @@ def main():
                 adv = 0
             glyphs.append((len(bits) // 8, 0, 0, adv, 0, 0))
             continue
-        adv = round(font.getlength(ch))
+        adv = round(font.getlength(ch, features=features))
         pad = size
         img = Image.new("L", (adv + 2 * pad, ascent + descent + 2 * pad), 0)
-        ImageDraw.Draw(img).text((pad, pad), ch, font=font, fill=255)
+        ImageDraw.Draw(img).text((pad, pad), ch, font=font, fill=255, features=features)
         bbox = img.point(lambda v: 255 if v >= 128 else 0).getbbox()
         if bbox is None:
             glyphs.append((len(bits) // 8, 0, 0, adv, 0, 0))

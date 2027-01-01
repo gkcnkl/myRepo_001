@@ -22,7 +22,10 @@
 #include <driver/gpio.h>
 #include <esp_heap_caps.h>
 #include <esp_random.h>
+#include <esp_ota_ops.h>
 #include <esp_system.h>
+
+#include <new>
 
 #include "app.h"
 #include "clock.h"
@@ -32,6 +35,8 @@
 #include "sync.h"
 #include "sync_logic.h"
 #include "ui.h"
+#include "ota.h"
+#include "version.h"
 #include "webpage.h"
 #include "web/font_i400.h"
 #include "web/font_i500.h"
@@ -826,6 +831,46 @@ void handleDeleteBook() {
   server.send(ok ? 200 : 404, "text/plain; charset=utf-8", ok ? "Silindi." : "Bulunamadı.");
 }
 
+// Firmware over the hotspot: the file goes to the free app slot, and the
+// device restarts into it once the page has its answer.
+FirmwareWriter* firmware = nullptr;
+bool firmwareOk = false;
+uint32_t restartAtMs = 0;
+
+bool powerForUpdate() {
+  updateStatus(true);
+  return app.charging || app.batteryPercent >= 30;
+}
+
+void handleFirmwareData() {
+  HTTPUpload& up = server.upload();
+  if (up.status == UPLOAD_FILE_START) {
+    firmwareOk = false;
+    delete firmware;
+    firmware = powerForUpdate() ? new (std::nothrow) FirmwareWriter() : nullptr;
+    if (firmware != nullptr) firmware->begin(0);
+  } else if (up.status == UPLOAD_FILE_WRITE) {
+    if (firmware != nullptr) firmware->write(up.buf, up.currentSize);
+  } else {
+    if (firmware != nullptr && up.status == UPLOAD_FILE_END) firmwareOk = firmware->finish(nullptr);
+    if (firmware != nullptr) firmware->abort();
+    delete firmware;
+    firmware = nullptr;
+  }
+  app.touch(millis());
+}
+
+void handleFirmwareDone() {
+  if (firmwareOk) {
+    restartAtMs = millis() + 1500;
+    server.send(200, "text/plain; charset=utf-8", "Yüklendi. Cihaz yeni sürümle yeniden açılıyor.");
+  } else {
+    server.send(400, "text/plain; charset=utf-8",
+                powerForUpdate() ? "Yüklenemedi: bu dosya X3 güncelleme dosyası değil ya da eksik geldi. Eski sürüm duruyor."
+                                 : "Yüklenemedi: pil %30'un altında, önce şarja tak.");
+  }
+}
+
 void handleGetSettings();
 void handlePostSettings();
 
@@ -851,6 +896,8 @@ void startWifi() {
   server.on("/kitaplar", HTTP_GET, handleListBooks);
   server.on("/kitap", HTTP_POST, handleUploadDone, handleUploadData);
   server.on("/kitap-sil", HTTP_POST, handleDeleteBook);
+  server.on("/surum", HTTP_GET, [] { server.send(200, "text/plain; charset=utf-8", X3_VERSION); });
+  server.on("/yazilim", HTTP_POST, handleFirmwareDone, handleFirmwareData);
   server.on("/ayarlar", HTTP_GET, handleGetSettings);
   server.on("/ayarlar", HTTP_POST, handlePostSettings);
   server.on("/okuma", HTTP_GET, [] {
@@ -891,7 +938,7 @@ void stopWifi() {
   resume.libSelected = static_cast<int16_t>(app.libSelected);
   resume.skipSync = afterSync ? 1 : 0;
   snprintf(resume.note, sizeof resume.note, "%s", note != nullptr ? note : "");
-  Serial.println("[x3] restarting after Wi-Fi");
+  Serial.println("[x3] restarting after Wi-Fi, " X3_MARKER " " X3_VERSION);
   Serial.flush();
   esp_restart();
 }
@@ -901,7 +948,7 @@ void stopWifi() {
   snprintf(app.syncNote, sizeof app.syncNote, "Eşitleniyor...");
   if (app.screen == Screen::List) render(false);
   if (openBookIndex >= 0) closeBook();  // save the reading position before it goes up
-  const SyncOutcome out = runSync(syncSettings, app.tasks, app.sdAvailable ? &app.lib : nullptr, setClock);
+  const SyncOutcome out = runSync(syncSettings, app.tasks, app.sdAvailable ? &app.lib : nullptr, setClock, powerForUpdate());
   Serial.printf("[x3] sync: ok=%d changed=%d clock=%d books +%d -%d !%d %s\n", out.ok, out.changed, out.clockSet,
                 out.booksAdded, out.booksRemoved, out.booksFailed, out.message);
   if (out.changed) {
@@ -978,6 +1025,10 @@ bool anyButtonDown() {
 
 }  // namespace
 
+// A new firmware counts as good only once it has started and drawn its first
+// screen; if it crashes before that, the bootloader goes back to the old one.
+extern "C" bool verifyRollbackLater() { return true; }
+
 void setup() {
   // Keep power on before anything else (a previous sleep may have held it LOW).
   gpio_hold_dis(PIN_POWER_LATCH);
@@ -1046,6 +1097,7 @@ void setup() {
   app.lastInputMs = millis();
   // After a restart the panel already shows a clean screen: skip the white pass.
   render(true, /*deepClean=*/!resumed);
+  esp_ota_mark_app_valid_cancel_rollback();
   // No sync on wake: it runs only when the sync key is pressed.
 }
 
@@ -1126,6 +1178,10 @@ void loop() {
 
   if (wifiOn) {
     server.handleClient();
+    if (restartAtMs != 0 && static_cast<int32_t>(millis() - restartAtMs) >= 0) {
+      stopWifi();
+      restartInto(Screen::List, true, "Sürüm yenilendi");
+    }
     if (webRedraw) {
       webRedraw = false;
       render(false);

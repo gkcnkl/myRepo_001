@@ -23,15 +23,44 @@ int TaskList::measuresIn(int sec) const {
   return n;
 }
 
+int TaskList::barsIn(int sec) const {
+  int n = 0;
+  for (int i = 0; i < measureCount; ++i) n += measures[i].section == sec && measures[i].goal > 0 ? 1 : 0;
+  return n;
+}
+
+bool TaskList::isDebt(const Measure& m) { return strcmp(m.label, "Borç") == 0 && m.value >= 0 && m.goal > 0; }
+
+int TaskList::debtsIn(int sec) const {
+  int n = 0;
+  for (int i = 0; i < measureCount; ++i) n += measures[i].section == sec && isDebt(measures[i]) ? 1 : 0;
+  return n;
+}
+
+// Sections ticked every day: habits and supplements. They keep the file's order
+// and stay out of the day's task count.
+bool TaskList::isHabitSection(int s) const {
+  return s >= 0 && (strcmp(sections[s], "Alışkanlıklar") == 0 || strcmp(sections[s], "Takviyeler") == 0);
+}
+
+void TaskList::habitCounts(int s, int& done, int& total) const {
+  done = total = 0;
+  for (int i = 0; i < count; ++i) {
+    if (items[i].section != s || !isHabit(i) || items[i].cancelled) continue;
+    ++total;
+    done += items[i].done ? 1 : 0;
+  }
+}
+
 int TaskList::activeCount() const {
   int n = 0;
-  for (int i = 0; i < count; ++i) n += (items[i].cancelled || items[i].placeholder) ? 0 : 1;
+  for (int i = 0; i < count; ++i) n += (items[i].cancelled || items[i].placeholder || isHabit(i)) ? 0 : 1;
   return n;
 }
 
 int TaskList::doneCount() const {
   int n = 0;
-  for (int i = 0; i < count; ++i) n += items[i].done ? 1 : 0;
+  for (int i = 0; i < count; ++i) n += items[i].done && !isHabit(i) ? 1 : 0;
   return n;
 }
 
@@ -84,6 +113,7 @@ bool keyValue(const char* line, size_t n, const char* const* keys, const char*& 
   return false;
 }
 
+const char* const kDayKeys[] = {"gun", "gün", nullptr};
 const char* const kEyebrowKeys[] = {"ust", "üst", nullptr};
 const char* const kTitleKeys[] = {"baslik", "başlık", nullptr};
 const char* const kSubtitleKeys[] = {"alt", nullptr};
@@ -142,7 +172,8 @@ void TaskList::sortFinishedLast() {
   while (start < count) {
     int end = start + 1;
     while (end < count && items[end].section == items[start].section) ++end;
-    for (int i = start + 1; i < end; ++i) {
+    // Habits keep the file's order, as on the Dashboard.
+    for (int i = start + 1; i < end && !isHabitSection(items[start].section); ++i) {
       const Task moving = items[i];
       int j = i;
       while (j > start && finishRank(items[j - 1]) > finishRank(moving)) {
@@ -155,13 +186,70 @@ void TaskList::sortFinishedLast() {
   }
 }
 
+void TaskList::arrange() {
+  static const char* const kOrder[] = {"Takvim", "Yapılacaklar", "Takviyeler", "Alışkanlıklar", "Beslenme", "Ölçüler",
+                                       "Dinlenecekler"};
+  static const char* const kFood[] = {"Protein", "Su", "Kalori", "Karbonhidrat", "Yağ", "Lif", "Kafein"};
+  auto find = [&](const char* name) {
+    for (int s = 0; s < sectionCount; ++s)
+      if (strcmp(sections[s], name) == 0) return s;
+    if (sectionCount >= kMaxSections) return -1;
+    strcpy(sections[sectionCount], name);
+    return sectionCount++;
+  };
+  for (int m = 0; m < measureCount; ++m) {
+    const int s = measures[m].section;
+    if (s < 0 || strcmp(sections[s], "Alışkanlıklar") != 0) continue;
+    bool food = false;
+    for (const char* f : kFood) food |= strcmp(measures[m].label, f) == 0;
+    const int to = find(food ? "Beslenme" : "Ölçüler");
+    if (to >= 0) measures[m].section = static_cast<int8_t>(to);
+  }
+  auto rank = [&](int s) {
+    for (int k = 0; k < 7; ++k)
+      if (strcmp(sections[s], kOrder[k]) == 0) return k * 2;
+    return 1;
+  };
+  int order[kMaxSections], place[kMaxSections];
+  for (int s = 0; s < sectionCount; ++s) {  // stable insertion by rank
+    int j = s;
+    while (j > 0 && rank(order[j - 1]) > rank(s)) { order[j] = order[j - 1]; --j; }
+    order[j] = s;
+  }
+  bool same = true;
+  for (int k = 0; k < sectionCount; ++k) place[order[k]] = k, same &= order[k] == k;
+  if (same) return;
+  for (int k = 0; k < sectionCount; ++k) {  // permute the names in place
+    while (order[k] != k) {
+      const int from = order[k];
+      char t[sizeof sections[0]];
+      memcpy(t, sections[k], sizeof t);
+      memcpy(sections[k], sections[from], sizeof t);
+      memcpy(sections[from], t, sizeof t);
+      for (int q = k + 1; q < sectionCount; ++q)
+        if (order[q] == k) { order[q] = from; break; }
+      order[k] = k;
+    }
+  }
+  for (int i = 0; i < measureCount; ++i)
+    if (measures[i].section >= 0) measures[i].section = static_cast<int8_t>(place[measures[i].section]);
+  for (int i = 0; i < count; ++i)
+    if (items[i].section >= 0) items[i].section = static_cast<int8_t>(place[items[i].section]);
+  for (int i = 1; i < count; ++i) {  // stable: rows keep their order inside a section
+    const Task moving = items[i];
+    int j = i;
+    while (j > 0 && items[j - 1].section > moving.section) { items[j] = items[j - 1]; --j; }
+    items[j] = moving;
+  }
+}
+
 void TaskList::parse(const char* data, size_t len) {
   count = 0;
   indicatorCount = 0;
   sectionCount = 0;
   measureCount = 0;
   weather = Weather{};
-  eyebrow[0] = title[0] = subtitle[0] = '\0';
+  day[0] = eyebrow[0] = title[0] = subtitle[0] = '\0';
   int currentSection = -1;
 
   size_t pos = 0;
@@ -188,7 +276,16 @@ void TaskList::parse(const char* data, size_t len) {
       }
       continue;
     }
-    if (*line == '#') continue;
+    if (*line == '#') {
+      // A comment to older firmware: "# gun: 2026-12-31".
+      const char* c = line + 1;
+      size_t cn = n - 1;
+      const char* dv;
+      size_t dn;
+      trim(c, cn);
+      if (keyValue(c, cn, kDayKeys, dv, dn)) copyText(day, sizeof day, dv, dn);
+      continue;
+    }
 
     const char* v;
     size_t vn;
@@ -216,13 +313,15 @@ void TaskList::parse(const char* data, size_t len) {
       copyText(m.label, sizeof m.label, v, l1);
       m.value = parseAmount(r1, l2);
       m.unit[0] = '\0';
+      const bool noGoal = rest2 > 0 && r2[0] == '-';  // "-": no goal, just a number
       if (splitBar(r2, rest2, l3, r3, rest3)) {
         m.goal = parseAmount(r2, l3);
         copyText(m.unit, sizeof m.unit, r3, rest3);
       } else {
         m.goal = parseAmount(r2, rest2);
       }
-      if (m.goal <= 0) continue;
+      if (noGoal) m.goal = 0;
+      else if (m.goal <= 0) continue;
       m.section = static_cast<int8_t>(currentSection);
       ++measureCount;
       continue;
@@ -277,14 +376,20 @@ void TaskList::parse(const char* data, size_t len) {
       copyText(t.text, sizeof t.text, line, n);
     }
   }
+  arrange();
   // A section that has measures but no tasks still needs a row to hang its
-  // heading and bars on: add a placeholder at the end.
+  // heading and bars on: add a placeholder where the section stands.
   for (int sec = 0; sec < sectionCount && count < kMax; ++sec) {
     if (measuresIn(sec) == 0) continue;
     bool has = false;
     for (int k = 0; k < count && !has; ++k) has = items[k].section == sec;
     if (has) continue;
-    Task& t = items[count++];
+    int at = count++;
+    while (at > 0 && items[at - 1].section > sec) {
+      items[at] = items[at - 1];
+      --at;
+    }
+    Task& t = items[at];
     t.text[0] = t.time[0] = '\0';
     t.section = static_cast<int8_t>(sec);
     t.done = t.cancelled = t.started = false;
@@ -299,6 +404,7 @@ size_t TaskList::serialize(char* buf, size_t bufSize) const {
     while (*s && o + 1 < bufSize) buf[o++] = *s++;
   };
   put("# Günün brifingi. Her satır bir görev; [x] tamamlanmış, [-] iptal demek.\n");
+  if (day[0]) { put("# gun: "); put(day); put("\n"); }
   if (eyebrow[0]) { put("ust: "); put(eyebrow); put("\n"); }
   if (title[0]) { put("baslik: "); put(title); put("\n"); }
   if (subtitle[0]) { put("alt: "); put(subtitle); put("\n"); }
@@ -322,8 +428,9 @@ size_t TaskList::serialize(char* buf, size_t bufSize) const {
       char val[16];
       if (measures[m].value < 0) snprintf(val, sizeof val, "-");
       else snprintf(val, sizeof val, "%ld", static_cast<long>(measures[m].value));
-      snprintf(line, sizeof line, "olcu: %s | %s | %ld | %s\n", measures[m].label, val,
-               static_cast<long>(measures[m].goal), measures[m].unit);
+      char goal[16] = "-";
+      if (measures[m].goal > 0) snprintf(goal, sizeof goal, "%ld", static_cast<long>(measures[m].goal));
+      snprintf(line, sizeof line, "olcu: %s | %s | %s | %s\n", measures[m].label, val, goal, measures[m].unit);
       put(line);
     }
   };
@@ -387,6 +494,11 @@ void measureText(const Measure& m, char* out, size_t n) {
     return;
   }
   char v[20], g[20];
+  if (m.goal <= 0) {  // no goal: the number and its unit
+    groupDigits(m.value, v, sizeof v);
+    snprintf(out, n, "%s %s", v, m.unit);
+    return;
+  }
   if (strcmp(m.unit, "süre") == 0) {
     hoursMinutes(m.value, v, sizeof v);
     hoursMinutes(m.goal, g, sizeof g);

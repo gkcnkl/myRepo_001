@@ -4,11 +4,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "version.h"
+
 int mergeDoneMarks(TaskList& fresh, const TaskList& local) {
   int carried = 0;
+  // Habits have the same text every day: yesterday's marks are not today's.
+  const bool sameDay = strcmp(fresh.day, local.day) == 0;
   for (int i = 0; i < fresh.count; ++i) {
     Task& t = fresh.items[i];
     if (t.done) continue;  // done on the server stays done
+    if (!sameDay && fresh.isHabit(i)) continue;
     for (int j = 0; j < local.count; ++j) {
       const Task& l = local.items[j];
       if ((l.done || l.cancelled || l.started) && strcmp(l.text, t.text) == 0 && strcmp(l.time, t.time) == 0) {
@@ -116,7 +121,7 @@ bool buildPutBody(const char* message, const char* base64, const char* sha, cons
 
 size_t buildDeviceStateFile(const TaskList& tasks, const Library* lib, const char* stamp, char* out,
                             size_t outSize) {
-  const int n = snprintf(out, outSize, "# X3 cihaz durumu. guncellendi: %s\n", stamp);
+  const int n = snprintf(out, outSize, "# X3 cihaz durumu. guncellendi: %s\n# surum | %s\n", stamp, X3_VERSION);
   if (n < 0 || static_cast<size_t>(n) >= outSize) return 0;
   size_t o = static_cast<size_t>(n) + tasks.serialize(out + n, outSize - n);
   if (lib == nullptr) return o;
@@ -153,6 +158,36 @@ int pickNetwork(const char* const saved[2], const char* const seen[], const int 
     }
   }
   return best;
+}
+
+bool parseRelease(const char* text, Release& out) {
+  unsigned long size = 0;
+  Release r;
+  if (sscanf(text, " %15[0-9.] %lu %64[0-9a-f]", r.version, &size, r.sha256) != 3) return false;
+  if (size == 0 || strlen(r.sha256) != 64) return false;
+  r.size = static_cast<uint32_t>(size);
+  out = r;
+  return true;
+}
+
+int compareVersions(const char* a, const char* b) {
+  while (*a || *b) {
+    char* endA;
+    char* endB;
+    const long x = strtol(a, &endA, 10), y = strtol(b, &endB, 10);
+    if (x != y) return x < y ? -1 : 1;
+    a = *endA == '.' ? endA + 1 : "";
+    b = *endB == '.' ? endB + 1 : "";
+  }
+  return 0;
+}
+
+void MarkerScan::feed(const uint8_t* data, size_t len, const char* text) {
+  for (size_t i = 0; i < len && !found; ++i) {
+    const char c = static_cast<char>(data[i]);
+    at = c == text[at] ? at + 1 : c == text[0] ? 1 : 0;
+    found = text[at] == '\0';
+  }
 }
 
 bool safeBookName(const char* name) {
