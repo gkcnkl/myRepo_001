@@ -21,7 +21,7 @@ public final class MainActivity extends Activity implements DayView.Host {
   @Override protected void onCreate(Bundle s) {
     super.onCreate(s);
     p = getSharedPreferences("bugun", MODE_PRIVATE);
-    v = new DayView(this); v.host = this; v.setFitsSystemWindows(true); setContentView(v);
+    v = new DayView(this); v.host = this; v.links(Links.parse(p.getString("defter", ""))); v.setFitsSystemWindows(true); setContentView(v);
     load(p.getString("brifing", ""));
     if (p.getString("token", "").isEmpty()) settings();
   }
@@ -102,6 +102,9 @@ public final class MainActivity extends Activity implements DayView.Host {
       });
     });
   }
+
+  @Override public void book(DayView.Book k) { /* opens the EPUB in the Palma's reader: after the design is approved */ }
+  @Override public void web(String url) { /* opens the live Dashboard page: after the design is approved */ }
 
   @Override public void settings() {
     LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL);

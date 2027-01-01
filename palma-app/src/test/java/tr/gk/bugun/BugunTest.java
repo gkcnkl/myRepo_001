@@ -46,22 +46,35 @@ public class BugunTest {
     v.host = new DayView.Host() {
       public void toggled(Briefing.Section s, Briefing.Row r, boolean c) { got.add(r.text + c); }
       public void sync() { got.add("sync"); } public void settings() { got.add("settings"); }
+      public void book(DayView.Book b) { got.add(b.title); } public void web(String u) { got.add(u); }
     };
     v.draw(new Canvas(Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888)));
-    v.tap(400, (136 + 36 + 20) * 2, false); v.tap(400, (136 + 36 + 20) * 2, true); v.tap(780, 1620, false); v.tap(40, 1620, false);
-    assertEquals(Arrays.asList("Kursfalse", "Kurstrue", "sync", "settings"), got);
+    v.tap(400, (136 + 36 + 20) * 2, false); v.tap(400, (136 + 36 + 20) * 2, true); v.tap(780, 30, false);
+    v.links(new String[][] {{"G", "Ay", "", "url-ay"}, {"G", "Ayar", "", DayView.SETTINGS}});
+    v.tap(780, 1620, false); v.draw(new Canvas(Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888)));
+    v.tap(100, (136 + 36 + 20) * 2, false); v.tap(700, (136 + 36 + 20) * 2, false);
+    assertEquals(Arrays.asList("Kursfalse", "Kurstrue", "sync", "url-ay", "settings"), got);
   }
 
   @Test public void drawsPages() throws Exception {
     String path = System.getProperty("briefing", "");
     DayView v = view(path.isEmpty() ? F : new String(Files.readAllBytes(Paths.get(path)), "UTF-8"));
     File out = new File(System.getProperty("out")); out.mkdirs();
-    assertTrue(v.pageCount() >= 1);
-    for (int i = 0; i < v.pageCount(); i++) {
-      Bitmap bmp = Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888);
-      v.draw(new Canvas(bmp));
-      try (OutputStream o = new FileOutputStream(new File(out, "palma-" + (i + 1) + ".png"))) { bmp.compress(Bitmap.CompressFormat.PNG, 100, o); }
-      v.turn(1);
+    String lib = System.getProperty("kitaplar", ""); List<DayView.Book> books = new ArrayList<>();
+    if (lib.isEmpty()) books.add(new DayView.Book("Örnek bülten", "Gönderen", "1 Ocak", 40));
+    else for (String l : Files.readAllLines(Paths.get(lib))) { String[] p = l.split("\\|"); books.add(new DayView.Book(p[0], p[1], p[2], Integer.parseInt(p[3]))); }
+    v.books(books); String nb = System.getProperty("defter", "");
+    v.links(Links.parse(nb.isEmpty() ? "G | Ay | not | https://example.com/a" : new String(Files.readAllBytes(Paths.get(nb)), "UTF-8")));
+    File covers = new File(System.getProperty("kapaklar", "yok"));
+    v.art = show -> { File f = new File(covers, show + ".png"); return f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null; };
+    for (int t = 0; t < 4; t++) {
+      v.tab(t); assertTrue(v.pageCount() >= 1);
+      for (int i = 0; i < v.pageCount(); i++) {
+        Bitmap bmp = Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888);
+        v.draw(new Canvas(bmp));
+        try (OutputStream o = new FileOutputStream(new File(out, "palma-" + t + "-" + (i + 1) + ".png"))) { bmp.compress(Bitmap.CompressFormat.PNG, 100, o); }
+        v.turn(1);
+      }
     }
   }
 
