@@ -46,7 +46,7 @@ public class BugunTest {
     v.host = new DayView.Host() {
       public void toggled(Briefing.Section s, Briefing.Row r, boolean c) { got.add(r.text + c); }
       public void sync() { got.add("sync"); } public void settings() { got.add("settings"); }
-      public void read(DayView.Book b) { got.add("read " + b.title); } public void finished(DayView.Book b) { got.add("finished " + b.title); } public void web(String u) { got.add(u); }
+      public void read(DayView.Book b) { got.add("read " + b.title); } public void finished(DayView.Book b) { got.add("finished " + b.title); } public void listen(DayView.Book b) { got.add("listen " + b.title); } public void web(String u) { got.add(u); }
       public void habit(DayView.Habit h, String day) { got.add(h.name + day); }
     };
     v.draw(new Canvas(Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888)));
@@ -75,9 +75,9 @@ public class BugunTest {
     DayView v = view(F); List<String> got = new ArrayList<>(); v.host = host(got);
     v.books(Arrays.asList(new DayView.Book("Bültenler", "Bir", "G", "1 Ocak", 0), new DayView.Book("Bültenler", "İki", "G", "2 Ocak", 0))); v.tab(3);
     Canvas k = canvas(); v.draw(k); float y = (136 + 36 + 120) * 2;
-    v.tap(70, y, false); v.draw(k); v.tap(300, 1060, false); v.tap(300, 1190, false);
+    v.tap(70, y, false); v.draw(k); v.tap(300, 1060, false); v.tap(300, 1190, false); v.tap(300, 1320, false);
     v.tap(60, 50, false); v.draw(k); v.tap(44 + 47 * 2 + 30, y, false); v.draw(k); v.tap(300, 1060, false);
-    assertEquals(Arrays.asList("read Bir", "finished Bir", "read İki"), got);
+    assertEquals(Arrays.asList("read Bir", "listen Bir", "finished Bir", "read İki"), got);
   }
 
   @Test public void theReceiptHoldsOneWeekAndNothingFallsOffALongOne() throws Exception {

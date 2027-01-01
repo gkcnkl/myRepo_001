@@ -8,7 +8,7 @@ import java.util.*;
 
 /** The day page, drawn for colour e-ink: the Sabah Brifingi system (lila only says "done" or "open", mor only warns), whole pages instead of scrolling, no animation. */
 final class DayView extends View {
-  interface Host { void toggled(Briefing.Section s, Briefing.Row r, boolean cancel); void sync(); void settings(); void read(Book b); void finished(Book b); void web(String url); void habit(Habit h, String day); }
+  interface Host { void toggled(Briefing.Section s, Briefing.Row r, boolean cancel); void sync(); void settings(); void read(Book b); void finished(Book b); void listen(Book b); void web(String url); void habit(Habit h, String day); }
   interface Art { Bitmap cover(String show); }
 
   /** A newsletter, a scan or a book: what stands on a shelf. */
@@ -503,8 +503,9 @@ final class DayView extends View {
     StaticLayout t = lines(k.title, new TextPaint(serifAt(25)), w - 2 * m, 3); c.save(); c.translate(m, 342 * d); t.draw(c); c.restore();
     sans.setColor(MUTED); c.drawText(fit(k.from + (k.date.isEmpty() ? "" : "  ·  " + k.date), sans, w - 2 * m), m, 342 * d + t.getHeight() + 22 * d, sans); sans.setColor(INK);
     action(c, k.letter() ? "gazete" : "raf", k.letter() ? k.percent > 0 && k.percent < 100 ? "Okumaya devam et" : "Oku" : "Kütüphanem'de aç", k.letter() && k.percent > 0 && k.percent < 100 ? "%" + k.percent : "", readY());
-    action(c, "tik", k.percent >= 100 ? "Okundu, fişte" : "Okudum", "", readY() + 64 * d);
-    c.drawLine(m, readY() + 128 * d, w - m, readY() + 128 * d, hair);
+    float y = readY() + 64 * d; if (k.letter()) { action(c, "ses", "Sesli oku", "", y); y += 64 * d; }   // read aloud by the device's own voice
+    action(c, "tik", k.percent >= 100 ? "Okundu, fişte" : "Okudum", "", y);
+    c.drawLine(m, y + 64 * d, w - m, y + 64 * d, hair);
   }
   private void action(Canvas c, String icon, String name, String more, float y) {
     c.drawLine(m(), y, getWidth() - m(), y, y == readY() ? line : hair); icon(c, icon, m(), y + 32 * d, 30);
@@ -663,7 +664,7 @@ final class DayView extends View {
       if (hold) return true;
       if (y < 48 * d && x < getWidth() / 2f) open = null;
       else if (y > readY() && y < readY() + 64 * d) host.read(open);
-      else if (y > readY() + 64 * d && y < readY() + 128 * d) host.finished(open);
+      else if (y > readY()) { int i = (int) ((y - readY()) / (64 * d)) - (open.letter() ? 1 : 0); if (i == 0 && open.letter()) host.listen(open); else if (i == 1) host.finished(open); }
       invalidate(); return true;
     }
     if (y < 44 * d && x > getWidth() / 2f) { if (!hold) host.sync(); return true; }
