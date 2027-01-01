@@ -1,0 +1,59 @@
+// Plain Java build with open source tools only (no Android SDK licence needed):
+// AOSP classes from Robolectric's android-all, aapt2, R8 and apksig from Google's Maven.
+plugins { id 'java' }
+repositories {
+  google()
+  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }   // Google's mirror of Maven Central
+}
+configurations { tools; aapt; aar }
+// Robolectric needs androidx.test's AARs; plain Java can only read the classes.jar inside them.
+def unpack = tasks.register('unpackAars') {
+  outputs.dir "$buildDir/aar"
+  doLast { configurations.aar.files.findAll { it.name.endsWith('.aar') }.each { f ->
+    copy { from(zipTree(f)) { include 'classes.jar' }; rename { f.name.replace('.aar', '.jar') }; into "$buildDir/aar" } } }
+}
+def aosp = 'org.robolectric:android-all:14-robolectric-10818077'
+dependencies {
+  compileOnly aosp
+  testImplementation aosp
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'org.robolectric:robolectric:4.16'
+  aar 'androidx.test:monitor:1.8.0'
+  testImplementation fileTree(dir: "$buildDir/aar", include: '*.jar', builtBy: [unpack])
+  tools 'com.android.tools:r8:8.7.18'
+  tools 'com.android.tools.build:apksig:8.7.3'
+  aapt 'com.android.tools.build:aapt2:8.7.3-12006047:linux@jar'
+}
+java { sourceCompatibility = 17; targetCompatibility = 17 }
+tasks.withType(JavaCompile) { options.encoding = 'UTF-8' }
+test {
+  systemProperty 'robolectric.graphicsMode', 'NATIVE'
+  systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
+  systemProperty 'out', System.getProperty('out', "$buildDir/preview")
+  systemProperty 'briefing', System.getProperty('briefing', '')
+  ['kitaplar', 'kapaklar', 'fis', 'ikonlar', 'ilk', 'defter', 'depo', 'not'].each { systemProperty it, System.getProperty(it, '') }
+  testLogging { exceptionFormat 'full' }
+}
+def ver = '0.5.0', code = '8'
+tasks.register('apk') {
+  dependsOn 'classes'
+  doLast {
+    def o = file("$buildDir/apk"); delete o; o.mkdirs()
+    def android = configurations.compileClasspath.files.find { it.name.startsWith('android-all') }
+    copy { from zipTree(configurations.aapt.singleFile); into o }
+    def aapt = new File(o, 'aapt2'); aapt.setExecutable(true)
+    exec { commandLine aapt, 'compile', '--dir', 'src/main/res', '-o', "$o/res.zip" }
+    exec { commandLine aapt, 'link', '-o', "$o/base.apk", '-I', android, '--manifest', 'src/main/AndroidManifest.xml', '-A', 'src/main/assets',
+      '--min-sdk-version', '26', '--target-sdk-version', '34', '--version-code', code, '--version-name', ver, "$o/res.zip" }
+    def cls = fileTree(sourceSets.main.java.classesDirectory).filter { it.name.endsWith('.class') }.files
+    javaexec { classpath = configurations.tools; mainClass = 'com.android.tools.r8.D8'
+      args(['--release', '--min-api', '26', '--lib', android, '--output', o] + cls) }
+    ant.zip(destfile: "$o/base.apk", update: true) { fileset(dir: o, includes: 'classes.dex') }
+    javaexec { classpath = files('tools/build') + configurations.tools; mainClass = 'Sign'
+      args "$o/base.apk", "$o/bugun-${ver}.apk", System.getenv('PALMA_KEYSTORE') ?: '', System.getenv('PALMA_KEYSTORE_PASS') ?: '' }
+  }
+}
+tasks.register('signer', JavaCompile) {
+  source = 'tools'; include 'Sign.java'; classpath = configurations.tools; destinationDirectory = file('tools/build')
+}
+apk.dependsOn signer
