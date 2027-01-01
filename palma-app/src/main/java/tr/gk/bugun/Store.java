@@ -60,13 +60,13 @@ final class Store {
 
   /* reading */
   void percent(DayView.Book k, int percent, String stamp) {
-    try { put("okuma", k.file.isEmpty() ? k.title : k.file, new JSONObject().put("p", percent).put("t", stamp).put("a", k.title).put("b", k.from).put("k", k.letter() ? "Bülten" : k.shelf.equals(DayView.WATCH) ? "İzleme" : "Kitap").put("c", k.cover)); } catch (JSONException e) { throw new IllegalStateException(e); }
+    try { put("okuma", k.file.isEmpty() ? k.title : k.file, new JSONObject().put("p", percent).put("t", stamp).put("a", k.title).put("b", k.from).put("k", k.letter() && !k.shelf.equals(DayView.OWN) ? "Bülten" : k.shelf.equals(DayView.WATCH) ? "İzleme" : "Kitap").put("c", k.cover)); } catch (JSONException e) { throw new IllegalStateException(e); }
   }
   void heard(String text, String day) { put("dinlendi", text, day); }
 
   /** Newsletters newest first, then field scans, then the library's books. Slow with many files: not on the screen's thread. */
   List<DayView.Book> books() {
-    List<DayView.Book> letters = new ArrayList<>(), scans = new ArrayList<>(), books = new ArrayList<>(), finished = new ArrayList<>(), wish = new ArrayList<>(); Set<String> seen = new HashSet<>(); String year = day().substring(0, 4); Map<String, Integer> xteink = new HashMap<>();
+    List<DayView.Book> letters = new ArrayList<>(), scans = new ArrayList<>(), mine = new ArrayList<>(), books = new ArrayList<>(), finished = new ArrayList<>(), wish = new ArrayList<>(); Set<String> seen = new HashSet<>(); String year = day().substring(0, 4); Map<String, Integer> xteink = new HashMap<>();
     for (String l : text("cihaz.txt").split("\n")) { String[] p = cells(l, "\\|"); if (p.length == 5 && p[0].equals("# kitap")) try { xteink.put(p[4], Integer.parseInt(p[1].replace("%", ""))); } catch (NumberFormatException e) { /* skip */ } }
     File[] f = new File(dir, "kitaplar").listFiles((d, n) -> n.endsWith(".epub")); if (f == null) f = new File[0];
     Arrays.sort(f, (a, b) -> b.getName().compareTo(a.getName()));
@@ -74,9 +74,10 @@ final class Store {
     for (File x : f) try {
       Epub e = new Epub(x); String n = x.getName(), d = ""; boolean scan = e.title.startsWith("Alan Taraması");
       try { d = out.format(in.parse(n)); } catch (java.text.ParseException z) { /* undated */ }
-      DayView.Book k = new DayView.Book(scan ? "Alan taramaları" : "Bültenler", e.title, e.author, d, 0); k.file = n; k.lang = e.lang;
+      boolean own = d.isEmpty() && !scan;   // newsletters carry their date in the name; what you add yourself does not
+      DayView.Book k = new DayView.Book(scan ? "Alan taramaları" : own ? DayView.OWN : "Bültenler", e.title, e.author, d, 0); k.file = n; k.lang = e.lang;
       k.percent = Math.max(own(n), xteink.getOrDefault(n, 0)); if (part("okuma").has(n) && own(n) == 0) k.percent = 0;   // taken back here
-      (scan ? scans : letters).add(k);
+      (scan ? scans : own ? mine : letters).add(k);
     } catch (IOException | RuntimeException e) { /* a half-written or odd file stays off the shelf */ }
     for (String l : text("kitapraf.txt").split("\n")) {
       String[] p = l.split("\\|", -1); if (p.length < 10 || l.startsWith("#")) continue;
@@ -97,7 +98,7 @@ final class Store {
       DayView.Book k = new DayView.Book(done ? DayView.DONE : "Okunuyor", p[1], who[0], "", done ? 100 : 0); k.cover = p[4]; seen.add(k.title); int q = k.title.hashCode() & 0x7fffffff; k.color = new int[] {0xFF3E2063, 0xFFC9B6E4, 0xFF4A4F5C, 0xFFD9D4CB}[q % 4]; k.ink = q % 2 == 0 ? 0xFFF4F3F1 : 0xFF1A1A1A; k.w = 42 + q % 9; k.h = 222 + q % 22; fill(k); (done ? finished : books).add(k);
     }
     Collections.sort(finished, (a, z) -> stamp(z.title).compareTo(stamp(a.title))); books.addAll(finished); books.addAll(wish);
-    letters.addAll(scans); letters.addAll(books); return letters;
+    letters.addAll(0, mine); letters.addAll(scans); letters.addAll(books); return letters;
   }
   private static String day() { return new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date()); }
   private synchronized String stamp(String key) { JSONObject x = part("okuma").optJSONObject(key); return x == null ? "" : x.optString("t"); }

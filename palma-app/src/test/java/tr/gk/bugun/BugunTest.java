@@ -257,6 +257,27 @@ public class BugunTest {
     assertEquals(Arrays.asList("pen", "saved", "close"), got); assertEquals(1, Note.count(f)); assertEquals(1, note(f, "x", true, got).strokes());
   }
 
+  @Test public void aNewVersionIsTakenOnlyWhenItIsNewerAndWhole() throws Exception {
+    byte[] f = "apk".getBytes("UTF-8"); StringBuilder h = new StringBuilder(); for (byte b : java.security.MessageDigest.getInstance("SHA-256").digest(f)) h.append(String.format("%02x", b));
+    Update u = Update.parse("0.10.0 3 " + h + "\n"); assertNotNull(u);
+    assertTrue(u.newerThan("0.9.9")); assertFalse(u.newerThan("0.10.0")); assertFalse(u.newerThan("1.0"));
+    assertTrue(u.matches(f)); assertFalse(u.matches("apq".getBytes("UTF-8"))); assertFalse(u.matches("ap".getBytes("UTF-8")));
+    assertNull(Update.parse("")); assertNull(Update.parse("0.5.0 3 abc")); assertNull(Update.parse("yok 3 " + h));
+  }
+
+  @Test public void theNewVersionIsHandedToAndroidsInstaller() throws Exception {
+    MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get(); android.content.pm.PackageInstaller i = a.getPackageManager().getPackageInstaller();
+    a.hand("apk".getBytes("UTF-8"));
+    assertEquals(1, i.getMySessions().size()); assertEquals(a.getPackageName(), i.getMySessions().get(0).getAppPackageName());
+  }
+
+  @Test public void aBookYouAddStandsApartFromTheNewsletters() throws Exception {
+    File dir = Files.createTempDirectory("raf").toFile(), from = new File(System.getProperty("depo", ""), "kitaplar"); File[] l = from.listFiles((d, n) -> n.endsWith(".epub")); if (l == null || l.length == 0) return;
+    Store s = new Store(dir); File to = new File(s.dir, "kitaplar"); to.mkdirs();
+    Files.copy(l[0].toPath(), new File(to, "Roman.epub").toPath()); Files.copy(l[0].toPath(), new File(to, "2026-12-29 Bülten.epub").toPath());
+    List<DayView.Book> b = s.books(); assertEquals(DayView.OWN, b.get(0).shelf); assertEquals("Bültenler", b.get(1).shelf); assertTrue(b.get(0).letter());
+  }
+
   @Test public void emojiNeverReachThePage() { assertEquals("Maaş · ₺ 5", DayView.clean("\uD83D\uDCB5 Maaş · ₺ 5")); }
 
   @Test public void drawsPages() throws Exception {

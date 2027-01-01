@@ -2,6 +2,7 @@ package tr.gk.bugun;
 
 import android.app.*;
 import android.content.*;
+import android.content.pm.PackageInstaller;
 import android.graphics.*;
 import android.net.Uri;
 import android.os.*;
@@ -32,11 +33,12 @@ public final class MainActivity extends Activity implements DayView.Host {
     p = getSharedPreferences("bugun", MODE_PRIVATE); store = new Store(getFilesDir());
     v = new DayView(this); v.host = this; v.art = this::cover; v.setFitsSystemWindows(true); setContentView(v);
     load(); shelves();
+    registerInstaller();
     if (p.getString("token", "").isEmpty()) settings();
   }
   @Override protected void onResume() { super.onResume(); show(); if (!p.getString("token", "").isEmpty()) sync(); }
   @Override protected void onPause() { super.onPause(); if (note != null) note.save(); if (ui.hasCallbacks(push)) { ui.removeCallbacks(push); sync(); } }
-  @Override protected void onDestroy() { super.onDestroy(); if (tts != null) tts.shutdown(); net.shutdown(); }
+  @Override protected void onDestroy() { super.onDestroy(); unregisterReceiver(installed); if (tts != null) tts.shutdown(); net.shutdown(); }
   @Override public void onBackPressed() { if (note != null) note.leave(); else if (!v.back()) super.onBackPressed(); }
 
   @Override public boolean onKeyDown(int k, KeyEvent e) {   // the Palma's volume and page keys turn pages; while it reads aloud, volume is volume
@@ -232,9 +234,9 @@ public final class MainActivity extends Activity implements DayView.Host {
     if (token.isEmpty() || repo.isEmpty()) { settings(); return; }
     if (busy) { again = true; return; }
     busy = true; v.status("EŞİTLENİYOR");
-    final boolean send = p.getBoolean("bekliyor", false) && b != null;
+    final boolean send = (p.getBoolean("bekliyor", false) || !version().equals(p.getString("bildirilen", ""))) && b != null;   // a new version tells the repository so
     Calendar week = Calendar.getInstance(); week.add(Calendar.DATE, -14);
-    final String out = send ? b.deviceFile(now("yyyy-MM-dd HH:mm")) + store.lines(DayView.key(week)) : null;
+    final String out = send ? b.deviceFile(now("yyyy-MM-dd HH:mm")) + "# surum | " + version() + "\n" + store.lines(DayView.key(week)) : null;
     if (send) p.edit().putBoolean("bekliyor", false).apply();
     final Set<String> ink = new HashSet<>(p.getStringSet("notlar", Collections.<String>emptySet())); p.edit().remove("notlar").apply();
     net.execute(() -> {
@@ -251,7 +253,7 @@ public final class MainActivity extends Activity implements DayView.Host {
       ui.post(() -> {
         busy = false;
         SharedPreferences.Editor ed = p.edit();
-        if (!ok) ed.putBoolean("bekliyor", true);
+        if (!ok) ed.putBoolean("bekliyor", true); else if (send) ed.putString("bildirilen", version());
         if (!ink.isEmpty()) { ink.addAll(p.getStringSet("notlar", Collections.<String>emptySet())); ed.putStringSet("notlar", ink); }
         if (fresh.contains("brifing.txt")) ed.putString("indi", now("yyyy-MM-dd"));
         if (all) ed.putString("esitlendi", "EŞİTLENDİ " + now("HH:mm"));
@@ -260,6 +262,7 @@ public final class MainActivity extends Activity implements DayView.Host {
         if (!fresh.isEmpty()) { covers.clear(); if (fresh.contains("brifing.txt") || fresh.contains("aliskanlik.txt") || fresh.contains("defter.txt") || fresh.contains("ikonlar.txt")) load(); shelves(); }
         show();
         if (er != null) toast(er);
+        Update u = waiting(); if (u != null && er == null && !u.version.equals(p.getString("soruldu", ""))) { p.edit().putString("soruldu", u.version).apply(); offer(u); }   // asked once; later from the settings
         if (again) { again = false; sync(); }
       });
     });
@@ -273,6 +276,11 @@ public final class MainActivity extends Activity implements DayView.Host {
       if (sha.equals(p.getString("sha/" + n, ""))) continue;
       if (Arrays.asList(Store.FILES).contains(n)) Store.write(new File(store.dir, n), g.blob(sha));
       else if (n.equals("kitaplar") || n.equals("kapaklar")) folder(g, n);
+      else if (n.equals("yazilim")) {
+        JSONArray l = g.list(n); SharedPreferences.Editor e = p.edit();
+        for (int j = 0; j < l.length(); j++) { JSONObject x = l.getJSONObject(j); if (x.getString("name").equals("palma.txt")) e.putString("yeni", new String(g.blob(x.getString("sha")), StandardCharsets.UTF_8).trim()); if (x.getString("name").equals("palma.apk")) e.putString("apk", x.getString("sha")); }
+        e.putString("sha/" + n, sha).apply(); continue;
+      }
       else if (n.equals("kitapnotlari")) {   // only what this device lacks, after a new install; what is here is the newer one
         JSONArray l = g.list(n); for (int j = 0; j < l.length(); j++) { JSONObject x = l.getJSONObject(j); File to = new File(getFilesDir(), "kitapnotlari/" + x.getString("name")); if (!to.exists() && x.getString("name").endsWith(".json")) Store.write(to, g.blob(x.getString("sha"))); }
       }
@@ -319,13 +327,52 @@ public final class MainActivity extends Activity implements DayView.Host {
     token.setHint(p.getString("token", "").isEmpty() ? "GitHub anahtarı" : "Anahtar kayıtlı, değiştirmek için yaz");
     token.setSingleLine(); token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
     l.addView(repo); l.addView(token);
-    new AlertDialog.Builder(this).setTitle("Eşitleme").setView(l).setNegativeButton("Vazgeç", null)
+    TextView ver = new TextView(this); Update u = waiting(); ver.setText("Sürüm " + version() + (u == null ? "" : ", yeni sürüm " + u.version + " hazır")); ver.setTextSize(15); ver.setTextColor(0xff1a1a1a); ver.setPadding(0, q / 2, 0, 0); l.addView(ver);
+    AlertDialog.Builder box = new AlertDialog.Builder(this); if (u != null) box.setNeutralButton("Yeni sürümü kur", (a, w) -> install(u));
+    box.setTitle("Eşitleme").setView(l).setNegativeButton("Vazgeç", null)
         .setPositiveButton("Kaydet", (a, w) -> {
           String t = token.getText().toString().trim(), r = repo.getText().toString().trim();
           SharedPreferences.Editor e = p.edit().putString("repo", r); if (!t.isEmpty()) e.putString("token", t);
           e.apply(); if (!r.isEmpty() && !p.getString("token", "").isEmpty()) sync();
         }).show();
   }
+
+  /* a new version of this app */
+
+  private String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (android.content.pm.PackageManager.NameNotFoundException e) { return "0"; } }
+  private Update waiting() { Update u = Update.parse(p.getString("yeni", "")); return u != null && !p.getString("apk", "").isEmpty() && u.newerThan(version()) ? u : null; }
+  private void offer(Update u) {
+    new AlertDialog.Builder(this).setTitle("Yeni sürüm hazır: " + u.version).setMessage("İşaretlerin ve notların kalır. İndirdikten sonra Android kurulum için onayını ister.")
+        .setPositiveButton("Kur", (a, w) -> install(u)).setNegativeButton("Sonra", null).show();
+  }
+  private void install(Update u) {
+    toast("Yeni sürüm indiriliyor"); String repo = p.getString("repo", ""), token = p.getString("token", ""), sha = p.getString("apk", "");
+    net.execute(() -> {
+      String er = null;
+      try { byte[] f = new GitHub(repo, token).blob(sha); if (u.matches(f)) hand(f); else er = "İnen dosya eksik. Eşitleyip yeniden dene."; }
+      catch (IOException | RuntimeException e) { er = "Yeni sürüm kurulamadı. Bağlantıyı denetleyip yeniden dene."; }
+      if (er != null) { String s = er; ui.post(() -> { if (!isDestroyed()) toast(s); }); }
+    });
+  }
+  /** Gives the file to Android's own installer, which asks the reader before it does anything. */
+  void hand(byte[] apk) throws IOException {
+    PackageInstaller i = getPackageManager().getPackageInstaller(); PackageInstaller.SessionParams q = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+    q.setAppPackageName(getPackageName()); q.setSize(apk.length); int id = i.createSession(q);
+    try (PackageInstaller.Session s = i.openSession(id)) {
+      try (OutputStream o = s.openWrite("bugun", 0, apk.length)) { o.write(apk); s.fsync(o); }
+      s.commit(PendingIntent.getBroadcast(this, id, new Intent(INSTALL).setPackage(getPackageName()), PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)).getIntentSender());
+    } catch (IOException | RuntimeException e) { i.abandonSession(id); throw e; }
+  }
+  private static final String INSTALL = "tr.gk.bugun.KURULUM";
+  private final BroadcastReceiver installed = new BroadcastReceiver() {
+    @Override public void onReceive(Context c, Intent i) {
+      int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+      if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) { Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT); if (ask != null) startActivity(ask); }
+      else if (st == PackageInstaller.STATUS_FAILURE_CONFLICT || st == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE) toast("Bu dosya kurulu uygulamayla uyuşmuyor.");
+      else if (st != PackageInstaller.STATUS_SUCCESS && st != PackageInstaller.STATUS_FAILURE_ABORTED) toast("Android yeni sürümü kuramadı.");
+    }
+  };
+  private void registerInstaller() { IntentFilter f = new IntentFilter(INSTALL); if (Build.VERSION.SDK_INT >= 33) registerReceiver(installed, f, Context.RECEIVER_NOT_EXPORTED); else registerReceiver(installed, f); }
 
   private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 }

@@ -9,6 +9,7 @@ import java.util.*;
 /** The day page, drawn for colour e-ink: the Sabah Brifingi system (lila only says "done" or "open", mor only warns), whole pages instead of scrolling, no animation. */
 final class DayView extends View {
   interface Host { void toggled(Briefing.Section s, Briefing.Row r, boolean cancel); void sync(); void settings(); void read(Book b); void finished(Book b); void listen(Book b); void voice(String what); void web(String url); void habit(Habit h, String day); void drink(int kind, int by); void progress(Book b); void at(Book b, String day, int value); void ask(Book b, String day); void note(Book b); }
+  static final String OWN = "Eklediğim kitaplar";
   interface Art { Bitmap cover(String show); }
 
   /** A newsletter, a scan or a book: what stands on a shelf. */
@@ -28,7 +29,7 @@ final class DayView extends View {
     }
     void count() { if (percent < 100) percent = total > 0 ? Math.min(99, at() * 100 / total) : 0; }
     String place() { return total > 0 ? at() + " / " + total + " " + unit : at() > 0 ? at() + ". " + unit : ""; }
-    boolean letter() { return shelf.equals("Bültenler") || shelf.equals("Alan taramaları"); }
+    boolean letter() { return shelf.equals("Bültenler") || shelf.equals("Alan taramaları") || shelf.equals(OWN); }
   }
   /** One habit: weekly goal, the only weekday it is asked on (0 = every day), and the days it was done (yyyy-MM-dd). */
   static final class Habit {
@@ -62,7 +63,7 @@ final class DayView extends View {
   private static final String[] TAB_ICONS = {"gun", "tik", "oynat", "raf", "defter"};
   private static final Map<String, String> SECTION_ICONS = new HashMap<>();
   static {
-    String[] n = {"Takvim", "gun", "Yapılacaklar", "pano", "Takviyeler", "kapsul", "Beslenme", "elma", "Ölçüler", "grafik", "Alışkanlıklar", "tik", "Bültenler", "gazete", "Alan taramaları", "klasor", "Okunuyor", "kitap", DONE, "tik"};
+    String[] n = {"Takvim", "gun", "Yapılacaklar", "pano", "Takviyeler", "kapsul", "Beslenme", "elma", "Ölçüler", "grafik", "Alışkanlıklar", "tik", "Bültenler", "gazete", "Alan taramaları", "klasor", OWN, "kitap", "Okunuyor", "kitap", DONE, "tik"};
     for (int i = 0; i < n.length; i += 2) SECTION_ICONS.put(n[i], n[i + 1]);
   }
   private static final Locale TR = new Locale("tr", "TR");
@@ -233,7 +234,7 @@ final class DayView extends View {
       }
     }
   }
-  private float width(Book k) { return (k.shelf.equals("Bültenler") ? 38 : k.shelf.equals("Alan taramaları") ? 62 : k.w * .6f) * d; }
+  private float width(Book k) { return (k.shelf.equals("Bültenler") ? 38 : k.letter() ? 62 : k.w * .6f) * d; }
   private float gap(Book k) { return (k.shelf.equals("Bültenler") ? 9 : k.letter() ? 10 : 1.5f) * d; }
   private void head(List<Item> flow, String name, int n) { Item h = add(flow, null, null, HEAD, 36 * d); h.head = name; h.show = String.valueOf(n); }
 
@@ -490,7 +491,7 @@ final class DayView extends View {
     for (Book k : it.row) {
       float w = width(k), h = k.shelf.equals("Bültenler") ? 190 * d : letters ? 140 * d : Math.min(118 * d, k.h * .46f * d);
       RectF box = new RectF(x, base - h, x + w, base);
-      if (k.shelf.equals("Bültenler")) file(c, k, box); else if (letters) binder(c, k, box); else spine(c, k, box);
+      if (k.shelf.equals("Bültenler")) file(c, k, box); else if (letters && !k.shelf.equals(OWN)) binder(c, k, box); else spine(c, k, box);
       if (letters) {
         String t = k.percent >= 100 ? "bitti" : k.percent > 0 ? "%" + k.percent : "yeni"; TextPaint p = small(); p.setTextSize(12.5f * d); if (k.percent == 0) p.setColor(MUTED);
         c.drawText(t, box.centerX() - p.measureText(t) / 2, base + 21 * d, p);
