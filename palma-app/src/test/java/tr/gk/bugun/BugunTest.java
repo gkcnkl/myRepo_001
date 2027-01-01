@@ -47,7 +47,7 @@ public class BugunTest {
       public void toggled(Briefing.Section s, Briefing.Row r, boolean c) { got.add(r.text + c); }
       public void sync() { got.add("sync"); } public void settings() { got.add("settings"); }
       public void read(DayView.Book b) { got.add("read " + b.title); } public void finished(DayView.Book b) { got.add("finished " + b.title); } public void listen(DayView.Book b) { got.add("listen " + b.title); } public void voice(String w) { got.add(w); } public void web(String u) { got.add(u); }
-      public void habit(DayView.Habit h, String day) { got.add(h.name + day); } public void drink(int k, int by) { got.add(k + " " + by); }
+      public void habit(DayView.Habit h, String day) { got.add(h.name + day); } public void drink(int k, int by) { got.add(k + " " + by); } public void progress(DayView.Book b) { }
     };
     v.draw(new Canvas(Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888)));
     v.tap(400, (136 + 36 + 20) * 2, false); v.tap(400, (136 + 36 + 20) * 2, true); v.tap(780, 30, false);
@@ -111,9 +111,89 @@ public class BugunTest {
   private static Canvas canvas() { return new Canvas(Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888)); }
   private static DayView.Host host(List<String> got) {
     return (DayView.Host) java.lang.reflect.Proxy.newProxyInstance(BugunTest.class.getClassLoader(), new Class<?>[] {DayView.Host.class}, (p, m, a) -> {
+      if (m.getName().equals("progress")) return null;
       if (m.getName().equals("finished")) ((DayView.Book) a[0]).percent = 100;
       got.add(a[0] instanceof Integer ? "drink " + a[0] + " " + a[1] : a[0] instanceof String ? (String) a[0] : a[0] instanceof DayView.Habit ? ((DayView.Habit) a[0]).name + " " + a[1] : m.getName() + " " + ((DayView.Book) a[0]).title); return null; });
   }
+
+  @Test public void anOlderFileReadsInTheSameOrderAndTakesItsHabitsFromTheDevicesList() {
+    Briefing b = Briefing.parse("## Yapılacaklar\n[ ] İş\n## Takvim\n[ ] Kurs\n## Alışkanlıklar\nolcu: Uyku | 400 | 420 | süre\nolcu: Su | - | 2500 | ml\n"); b.day = "2027-01-03";
+    DayView.Habit done = new DayView.Habit("Alışkanlıklar", "Günce", 5, 0); done.done.add("2027-01-03");
+    b.fill(Arrays.asList(done, new DayView.Habit("Alışkanlıklar", "Oda", 1, 6), new DayView.Habit("Takviyeler", "Birinci", 7, 0, "10:00")), 7);
+    StringBuilder s = new StringBuilder(); for (Briefing.Section x : b.sections) s.append(x.name).append(x.rows.size()).append(x.measures.size()).append(' ');
+    assertEquals("Takvim10 Yapılacaklar10 Takviyeler10 Alışkanlıklar10 Beslenme01 Ölçüler01 ", s.toString());
+    assertTrue(b.deviceFile("x").contains("## Takviyeler\n[ ] 10:00 | Birinci\n## Alışkanlıklar\n[x] Günce\n"));
+  }
+
+  private static File epub(File to, String title, String body) throws IOException {
+    to.getParentFile().mkdirs();
+    try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new FileOutputStream(to))) {
+      String[] f = {"META-INF/container.xml", "<container><rootfiles><rootfile full-path=\"OEBPS/c.opf\"/></rootfiles></container>",
+          "OEBPS/c.opf", "<package><metadata><dc:title>" + title + "</dc:title><dc:creator>A &amp; B</dc:creator><dc:language>en</dc:language></metadata><manifest><item id=\"n\" href=\"nav.xhtml\"/><item id=\"c1\" href=\"b.xhtml\"/></manifest><spine><itemref idref=\"c1\"/></spine></package>",
+          "OEBPS/b.xhtml", "<html><head><title>x</title></head><body>" + body + "</body></html>"};
+      for (int i = 0; i < f.length; i += 2) { z.putNextEntry(new java.util.zip.ZipEntry(f[i])); z.write(f[i + 1].getBytes("UTF-8")); }
+    }
+    return to;
+  }
+
+  @Test public void aNewsletterBecomesPlainParagraphsAndSentences() throws Exception {
+    Epub e = new Epub(epub(new File(Files.createTempDirectory("e").toFile(), "a.epub"), "Bir &#8220;iki&#8221;", "<h1>Başlık</h1>\n<p>İlk <b>cümle</b>. İkinci\ncümle &lt;3.</p><ul><li><p>Madde</p></li></ul>"));
+    assertEquals("Bir \u201ciki\u201d", e.title); assertEquals("A & B", e.author); assertEquals("en", e.lang);
+    String t = e.text(); assertEquals("Başlık\n\nİlk cümle. İkinci cümle <3.\n\n• Madde", t);
+    StringBuilder s = new StringBuilder(); for (int[] x : MainActivity.sentences(t, new Locale("tr"))) s.append('[').append(t, x[0], x[1]).append(']');
+    assertEquals("[Başlık][İlk cümle.][İkinci cümle <3.][• Madde]", s.toString());
+  }
+
+  @Test public void marksReadingAndCupsSurviveAndReachPalmaTxt() throws Exception {
+    File root = Files.createTempDirectory("s").toFile(); Store s = new Store(root);
+    epub(new File(s.dir, "kitaplar/2027-01-01 Yeni.epub"), "Yeni", "<p>a</p>"); epub(new File(s.dir, "kitaplar/2026-12-01 Eski.epub"), "Eski", "<p>a</p>");
+    Store.write(new File(s.dir, "cihaz.txt"), "# kitap | %100 | bitti | 2026-12-30 17:06 | 2026-12-01 Eski.epub\n".getBytes("UTF-8")); Store.write(new File(s.dir, "dinlendi.txt"), "2026-12-31 | P: B\n".getBytes("UTF-8"));
+    Store.write(new File(s.dir, "aliskanlik.txt"), "Alışkanlıklar | Günce | 5 | 0 | | 2026-12-30, 2026-12-31\nbozuk\n".getBytes("UTF-8"));
+    s.habit("2026-12-31", "Alışkanlıklar", "Günce", false); s.habit("2027-01-01", "Alışkanlıklar", "Günce", true); s.drinks("2027-01-01", new int[] {1, 0, 0, 0, 2});
+    List<DayView.Book> l = s.books(); assertEquals("Yeni", l.get(0).title); assertEquals("1 Ocak", l.get(0).date); assertEquals(100, l.get(1).percent);
+    s.percent(l.get(0), 40, "2027-01-01 10:00"); s = new Store(root); l = s.books(); assertEquals(40, l.get(0).percent);
+    assertEquals(new HashSet<>(Arrays.asList("2026-12-30", "2027-01-01")), s.habits().get(0).done); assertEquals(2, s.entries(l).size()); assertEquals("2026-12-30", s.entries(l).get(0).day);
+    String o = s.lines("2027-01-01"); assertEquals("# isaret | 2027-01-01 | Alışkanlıklar | Günce | x\n# icecek | 2027-01-01 | Filtre kahve | 1\n# icecek | 2027-01-01 | Matcha latte | 2\n# kitap | %40 | okunuyor | 2027-01-01 10:00 | 2027-01-01 Yeni.epub\n", o);
+    s.percent(l.get(1), 0, "2027-01-01 11:00"); assertEquals(0, s.books().get(1).percent);   // taken back, although the Xteink finished it
+  }
+
+  @Test public void leavingTheLastPageFinishesALetterAndReopeningGoesBackToTheSamePage() {
+    DayView v = view(F); List<String> got = new ArrayList<>(); v.host = host(got); DayView.Book k = new DayView.Book("Bültenler", "Bir", "G", "1 Ocak", 0);
+    StringBuilder s = new StringBuilder(); for (int i = 0; i < 300; i++) s.append("Cümle sırası ").append(i).append(". "); String t = s.toString().trim();
+    v.tab(3); v.read(k, t); v.draw(canvas()); v.turn(1); v.turn(1); int place = v.place(), pc = k.percent; assertTrue(pc > 0 && pc < 100); v.back(); assertEquals(pc, k.percent);
+    v.read(k, t); v.draw(canvas()); assertEquals(place, v.place());
+    for (int i = 0; i < 40; i++) v.turn(1);
+    assertEquals(100, k.percent); assertEquals(Arrays.asList("dur", "finished Bir"), got);
+  }
+
+  @Test public void theAppOpensAndItsDayPageAndWeekShareTheirMarks() throws Exception {
+    DayView.testFonts = new File("src/main/assets"); Application a = RuntimeEnvironment.getApplication(); Store s = new Store(a.getFilesDir());
+    Store.write(new File(s.dir, "brifing.txt"), "# gun: 2027-01-01\n## Yapılacaklar\n[ ] İş\n## Dinlenecekler\n[ ] P: B\n".getBytes("UTF-8")); Store.write(new File(s.dir, "aliskanlik.txt"), "Alışkanlıklar | Günce | 5 | 0 | |\n".getBytes("UTF-8"));
+    epub(new File(s.dir, "kitaplar/2027-01-01 Yeni.epub"), "Yeni", "<p>Bir cümle. İki cümle.</p>");
+    android.app.Activity before = Robolectric.buildActivity(MainActivity.class).setup().get();
+    MainActivity m = (MainActivity) before; java.lang.reflect.Field f = MainActivity.class.getDeclaredField("b"), g = MainActivity.class.getDeclaredField("habits"); f.setAccessible(true); g.setAccessible(true);
+    Briefing b = (Briefing) f.get(m); DayView.Habit h = ((List<DayView.Habit>) g.get(m)).get(0); Briefing.Row r = b.section("Alışkanlıklar").rows.get(0);
+    m.habit(h, "2027-01-01"); assertTrue(r.done()); assertTrue(h.done.contains("2027-01-01")); m.toggled(b.section("Alışkanlıklar"), r, false); assertFalse(h.done.contains("2027-01-01"));
+    m.habit(h, "2026-12-31"); m.drink(1, 1); m.drink(0, -1); m.toggled(b.section("Dinlenecekler"), b.section("Dinlenecekler").rows.get(0), false);
+    s = new Store(a.getFilesDir()); assertEquals(Collections.singleton("2026-12-31"), s.habits().get(0).done); assertEquals(1, s.entries(s.books()).size()); assertTrue(s.lines("2026").contains("Sütlü filtre kahve | 1\n")); assertFalse(s.lines("2026").contains("| Filtre"));
+    DayView.Book k = s.books().get(0); m.listen(k); m.voice("ileri"); m.voice("hiz"); m.finished(k); assertEquals(100, k.percent); m.onBackPressed();
+  }
+
+  /** The pages as the app shows them, from a copy of the sync repository. */
+  @Test public void drawsTheRealPages() throws Exception {
+    String depo = System.getProperty("depo", ""); org.junit.Assume.assumeFalse(depo.isEmpty());
+    Store s = new Store(new File(depo)); File out = new File(System.getProperty("out")); out.mkdirs();
+    Icons.words(s.text("ikonlar.txt")); Briefing b = Briefing.parse(s.text("brifing.txt")); Calendar c = Calendar.getInstance(); c.set(2027, Calendar.JANUARY, 1); if (b.day.isEmpty()) b.day = "2027-01-01";
+    List<DayView.Habit> h = s.habits(); b.fill(h, 5); DayView v = view(F); v.show(b, c, "EŞİTLENDİ 21:10"); v.host = host(new ArrayList<>());
+    v.art = x -> BitmapFactory.decodeFile(new File(s.dir, "kapaklar/" + Store.fileName(x)).getPath());
+    List<DayView.Book> l = s.books(); v.habits(h, c); v.books(l); v.entries(s.entries(l)); v.links(Links.parse(s.text("defter.txt")));
+    for (int t = 0; t < 5; t++) { v.tab(t); for (int i = 0; i < v.pageCount(); i++) { snap(v, out, t + "-" + (i + 1)); v.turn(1); } }
+    v.tab(3); v.open(l.get(0)); snap(v, out, "bulten"); String text = new Epub(new File(s.dir, "kitaplar/" + l.get(0).file)).text(); int keep = l.get(0).percent; v.read(l.get(0), text); snap(v, out, "oku");
+    int[] q = MainActivity.sentences(text, new Locale("tr")).get(9); int w = text.indexOf(' ', q[0] + 12) + 1, e = text.indexOf(' ', w); v.speaking(true); v.mark(q[0], q[1], w, e < 0 || e > q[1] ? q[1] : e); snap(v, out, "sesli"); l.get(0).percent = keep;
+    for (DayView.Book k : l) if (k.shelf.equals("Okunuyor")) { v.tab(3); v.open(k); snap(v, out, "kitap"); break; }
+    v.tab(3); v.receipt(true); snap(v, out, "fis");
+  }
+  private static void snap(DayView v, File out, String name) throws IOException { Bitmap b = canvasMap(); v.draw(new Canvas(b)); save(b, new File(out, name + ".png")); }
 
   @Test public void emojiNeverReachThePage() { assertEquals("Maaş · ₺ 5", DayView.clean("\uD83D\uDCB5 Maaş · ₺ 5")); }
 

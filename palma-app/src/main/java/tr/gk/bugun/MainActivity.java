@@ -1,59 +1,95 @@
 package tr.gk.bugun;
 
 import android.app.*;
-import android.content.SharedPreferences;
+import android.content.*;
+import android.graphics.*;
+import android.net.Uri;
 import android.os.*;
+import android.speech.tts.*;
 import android.text.InputType;
 import android.view.*;
 import android.widget.*;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.text.BreakIterator;
 import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.concurrent.*;
-import org.json.JSONObject;
+import org.json.*;
 
 public final class MainActivity extends Activity implements DayView.Host {
   private final ExecutorService net = Executors.newSingleThreadExecutor();
   private final Handler ui = new Handler(Looper.getMainLooper());
   private final Runnable push = this::sync;
   private final Map<String, Character> marks = new HashMap<>();   // this device's marks for the day below
-  private SharedPreferences p; private DayView v; private Briefing b; private boolean busy, again;
+  private final Map<String, Bitmap> covers = new HashMap<>();
+  private SharedPreferences p; private DayView v; private Briefing b; private Store store; private boolean busy, again;
+  private List<DayView.Habit> habits = new ArrayList<>(); private List<DayView.Book> books = new ArrayList<>();
 
   @Override protected void onCreate(Bundle s) {
     super.onCreate(s);
-    p = getSharedPreferences("bugun", MODE_PRIVATE);
-    v = new DayView(this); v.host = this; v.links(Links.parse(p.getString("defter", ""))); v.setFitsSystemWindows(true); setContentView(v);
-    load(p.getString("brifing", ""));
+    p = getSharedPreferences("bugun", MODE_PRIVATE); store = new Store(getFilesDir());
+    v = new DayView(this); v.host = this; v.art = this::cover; v.setFitsSystemWindows(true); setContentView(v);
+    load(); shelves();
     if (p.getString("token", "").isEmpty()) settings();
   }
   @Override protected void onResume() { super.onResume(); show(); if (!p.getString("token", "").isEmpty()) sync(); }
   @Override protected void onPause() { super.onPause(); if (ui.hasCallbacks(push)) { ui.removeCallbacks(push); sync(); } }
-  @Override protected void onDestroy() { super.onDestroy(); net.shutdown(); }
+  @Override protected void onDestroy() { super.onDestroy(); if (tts != null) tts.shutdown(); net.shutdown(); }
+  @Override public void onBackPressed() { if (!v.back()) super.onBackPressed(); }
 
-  @Override public boolean onKeyDown(int k, KeyEvent e) {   // the Palma's volume and page keys turn pages
+  @Override public boolean onKeyDown(int k, KeyEvent e) {   // the Palma's volume and page keys turn pages; while it reads aloud, volume is volume
+    boolean volume = k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_UP;
+    if (volume && on) return super.onKeyDown(k, e);
     if (k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_PAGE_DOWN) { v.turn(1); return true; }
     if (k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_PAGE_UP) { v.turn(-1); return true; }
     return super.onKeyDown(k, e);
   }
+  @Override public boolean onKeyUp(int k, KeyEvent e) { return !on && (k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_UP) || super.onKeyUp(k, e); }
 
   private static String now(String f) { return new SimpleDateFormat(f, Locale.ROOT).format(new Date()); }
 
-  private void load(String text) {
-    if (text.isEmpty()) { b = null; return; }
-    Briefing n = Briefing.parse(text);
-    if (n.day.isEmpty()) n.day = p.getString("indi", now("yyyy-MM-dd"));   // a file without "# gun:" counts for the day it came
-    marks.clear();
-    if (n.day.equals(p.getString("isaretGunu", ""))) try {                 // marks never move to another day
-      JSONObject o = new JSONObject(p.getString("isaretler", "{}"));
-      for (Iterator<String> i = o.keys(); i.hasNext(); ) { String k = i.next(); marks.put(k, o.getString(k).charAt(0)); }
-    } catch (org.json.JSONException e) { /* start clean */ }
-    n.apply(marks); b = n;
+  /** Everything but the shelves, from the files on the device. */
+  private void load() {
+    Icons.words(store.text("ikonlar.txt")); v.links(Links.parse(store.text("defter.txt")));
+    habits = store.habits(); String text = store.text("brifing.txt"); marks.clear();
+    if (text.isEmpty()) b = null;
+    else {
+      b = Briefing.parse(text);
+      if (b.day.isEmpty()) b.day = p.getString("indi", now("yyyy-MM-dd"));   // a file without "# gun:" counts for the day it came
+      b.fill(habits, (date().get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1);
+      if (b.day.equals(p.getString("isaretGunu", ""))) try {                 // marks never move to another day
+        JSONObject o = new JSONObject(p.getString("isaretler", "{}"));
+        for (Iterator<String> i = o.keys(); i.hasNext(); ) { String k = i.next(); marks.put(k, o.getString(k).charAt(0)); }
+      } catch (JSONException e) { /* start clean */ }
+      for (Briefing.Section s : b.sections) for (Briefing.Row r : s.rows) {
+        Character c = marks.get(Briefing.key(s, r)); if (c != null) r.local = c;
+        DayView.Habit h = s.daily() ? habit(s.name, r.text) : null; if (h == null) continue;
+        if (h.done.contains(b.day) && r.local == 0) r.local = 'x'; else if (r.done() && h.done.add(b.day)) store.habit(b.day, s.name, r.text, true);   // the day page and the week show the same mark
+      }
+    }
+    v.habits(habits, Calendar.getInstance());
   }
+  private DayView.Habit habit(String group, String name) { for (DayView.Habit h : habits) if (h.group.equals(group) && h.name.equals(name)) return h; return null; }
+  private Calendar date() { Calendar c = Calendar.getInstance(); if (b != null) try { c.setTime(new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(b.day)); } catch (java.text.ParseException e) { /* today */ } return c; }
 
   private void show() {
-    Calendar c = Calendar.getInstance();
-    if (b != null) try { c.setTime(new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(b.day)); } catch (java.text.ParseException e) { /* today */ }
-    v.show(b, c, p.getString("esitlendi", ""));
+    System.arraycopy(store.drinks(now("yyyy-MM-dd")), 0, v.drunk, 0, v.drunk.length);
+    v.show(b, date(), p.getString("esitlendi", ""));
   }
+
+  /** The newsletters are opened one by one for their titles, away from the screen's thread. */
+  private void shelves() {
+    net.execute(() -> { List<DayView.Book> l = store.books(); List<DayView.Entry> e = store.entries(l); ui.post(() -> { if (isDestroyed() || v.reading()) return; books = l; v.books(l); v.entries(e); }); });
+  }
+
+  private Bitmap cover(String show) {
+    if (!covers.containsKey(show)) covers.put(show, BitmapFactory.decodeFile(new File(store.dir, "kapaklar/" + Store.fileName(show)).getPath()));
+    return covers.get(show);
+  }
+
+  private void changed() { p.edit().putBoolean("bekliyor", true).apply(); ui.removeCallbacks(push); ui.postDelayed(push, 8000); }
 
   @Override public void toggled(Briefing.Section s, Briefing.Row r, boolean cancel) {
     if (r.server != ' ') { toast("Bu satır zaten işaretli. Geri almak için Dashboard'u ya da Superfocus'u kullan."); return; }
@@ -61,10 +97,98 @@ public final class MainActivity extends Activity implements DayView.Host {
     r.local = r.local == want || (!cancel && r.local == '-') ? 0 : want;
     if (r.local == 0) marks.remove(Briefing.key(s, r)); else marks.put(Briefing.key(s, r), r.local);
     JSONObject o = new JSONObject();
-    try { for (Map.Entry<String, Character> e : marks.entrySet()) o.put(e.getKey(), e.getValue().toString()); } catch (org.json.JSONException e) { /* plain strings */ }
-    p.edit().putString("isaretGunu", b.day).putString("isaretler", o.toString()).putBoolean("bekliyor", true).apply();
-    ui.removeCallbacks(push); ui.postDelayed(push, 8000);
+    try { for (Map.Entry<String, Character> e : marks.entrySet()) o.put(e.getKey(), e.getValue().toString()); } catch (JSONException e) { /* plain strings */ }
+    p.edit().putString("isaretGunu", b.day).putString("isaretler", o.toString()).apply();
+    if (s.daily()) {
+      boolean yes = r.local == 'x'; store.habit(b.day, s.name, r.text, yes);
+      DayView.Habit h = habit(s.name, r.text); if (h != null) { if (yes) h.done.add(b.day); else h.done.remove(b.day); }
+    } else if (s.name.equals("Dinlenecekler")) { store.heard(r.text, r.local == 'x' ? now("yyyy-MM-dd") : null); v.entries(store.entries(books)); }
+    changed();
   }
+
+  @Override public void habit(DayView.Habit h, String day) {
+    if (b != null && day.equals(b.day)) for (Briefing.Section s : b.sections) if (s.name.equals(h.group)) for (Briefing.Row r : s.rows) if (r.text.equals(h.name)) { toggled(s, r, false); return; }
+    boolean yes = !h.done.remove(day); if (yes) h.done.add(day);
+    store.habit(day, h.group, h.name, yes); changed();
+  }
+
+  @Override public void drink(int kind, int by) { v.drunk[kind] = Math.max(0, v.drunk[kind] + by); store.drinks(now("yyyy-MM-dd"), v.drunk); v.invalidate(); changed(); }
+
+  /* shelf */
+
+  @Override public void progress(DayView.Book k) { store.percent(k, k.percent, now("yyyy-MM-dd HH:mm")); changed(); }
+  @Override public void finished(DayView.Book k) { k.percent = k.percent >= 100 ? 0 : 100; progress(k); v.entries(store.entries(books)); v.invalidate(); }
+  @Override public void read(DayView.Book k) { if (k.letter()) letter(k); else for (String[] l : Links.parse(store.text("defter.txt"))) if (l[1].equals("Kütüphanem")) { web(l[3]); return; } }
+  @Override public void listen(DayView.Book k) { if (letter(k)) voice("oku"); }
+  private boolean letter(DayView.Book k) {
+    try { text = new Epub(new File(store.dir, "kitaplar/" + k.file)).text(); } catch (IOException | RuntimeException e) { text = ""; }
+    if (text.isEmpty()) { toast("Bu bülten açılamadı. Eşitleyip yeniden dene."); return false; }
+    reading = k; parts = sentences(text, Locale.forLanguageTag(k.lang)); cur = -1; v.read(k, text); v.rate(speed()); return true;
+  }
+
+  @Override public void web(String url) {
+    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (ActivityNotFoundException e) { toast("Bu cihazda tarayıcı bulunamadı."); }
+  }
+
+  /* reading aloud, with the device's own voice */
+
+  private static final float[] SPEEDS = {1, 1.25f, 1.5f, .8f};
+  private TextToSpeech tts; private boolean ready, on; private volatile int turn; private int cur = -1; private String text = ""; private List<int[]> parts = new ArrayList<>(); private DayView.Book reading;
+  private float speed() { return SPEEDS[p.getInt("hiz", 0) % SPEEDS.length]; }
+
+  /** {start, end} of every sentence; very long ones are cut, because engines refuse them. */
+  static List<int[]> sentences(String t, Locale l) {
+    List<int[]> o = new ArrayList<>(); BreakIterator i = BreakIterator.getSentenceInstance(l);
+    for (int p = 0, q; p < t.length(); p = q + 1) {            // a line break always ends one: headings have no full stop
+      q = t.indexOf('\n', p); if (q < 0) q = t.length(); i.setText(t.substring(p, q));
+      for (int a = i.first(), z = i.next(); z != BreakIterator.DONE; a = z, z = i.next()) {
+      int s = p + a, e = p + z; while (s < e && Character.isWhitespace(t.charAt(s))) s++; while (e > s && Character.isWhitespace(t.charAt(e - 1))) e--;
+      for (; e - s > 1500; ) { int c = t.lastIndexOf(' ', s + 1500); if (c <= s) c = s + 1500; o.add(new int[] {s, c}); s = c; while (s < e && Character.isWhitespace(t.charAt(s))) s++; }
+      if (e > s) o.add(new int[] {s, e});
+      }
+    }
+    return o;
+  }
+
+  @Override public void voice(String what) {
+    switch (what) {
+      case "dur": silence(); break;
+      case "hiz": p.edit().putInt("hiz", (p.getInt("hiz", 0) + 1) % SPEEDS.length).apply(); v.rate(speed()); if (on) speak(cur); break;
+      case "geri": case "ileri": {
+        int i = Math.max(0, Math.min(parts.size() - 1, (cur < 0 ? at(v.place()) : cur) + (what.equals("geri") ? -1 : 1)));
+        if (on) speak(i); else { cur = i; int[] s = parts.get(i); v.mark(s[0], s[1], s[0], s[0]); } break;
+      }
+      default: speak(at(v.place()));
+    }
+  }
+  private int at(int place) { for (int i = 0; i < parts.size(); i++) if (parts.get(i)[1] > place) return i; return Math.max(0, parts.size() - 1); }
+  private void silence() { turn++; on = false; if (tts != null) tts.stop(); v.speaking(false); }
+
+  private void speak(int from) {
+    if (tts == null) {
+      tts = new TextToSpeech(this, st -> ui.post(() -> {
+        if (isDestroyed()) return;
+        if (st != TextToSpeech.SUCCESS) { tts = null; toast("Bu cihazda sesli okuma motoru yok. Play Store'dan \"Google Konuşma Hizmetleri\"ni kurabilirsin."); return; }
+        ready = true; tts.setOnUtteranceProgressListener(heard); if (v.reading()) speak(from);
+      }));
+      return;
+    }
+    if (!ready || parts.isEmpty()) return;
+    int l = tts.setLanguage(Locale.forLanguageTag(reading.lang));
+    if (l == TextToSpeech.LANG_MISSING_DATA || l == TextToSpeech.LANG_NOT_SUPPORTED) { toast("Bu dilin sesi cihazda yüklü değil: " + Locale.forLanguageTag(reading.lang).getDisplayLanguage(new Locale("tr")) + ". Android ayarlarında Metin okuma bölümünden indirebilirsin."); return; }
+    tts.setSpeechRate(speed()); int t = ++turn; tts.stop(); on = true; cur = from; v.speaking(true);
+    for (int i = from; i < parts.size(); i++) tts.speak(text.substring(parts.get(i)[0], parts.get(i)[1]), TextToSpeech.QUEUE_ADD, null, t + ":" + i);   // all at once, so the voice goes on with the screen off
+  }
+
+  private final UtteranceProgressListener heard = new UtteranceProgressListener() {
+    private void with(String id, java.util.function.IntConsumer f) { String[] q = id.split(":"); ui.post(() -> { if (Integer.parseInt(q[0]) == turn && v.reading()) f.accept(Integer.parseInt(q[1])); }); }
+    @Override public void onStart(String id) { with(id, i -> { cur = i; int[] s = parts.get(i); int before = reading.percent; v.mark(s[0], s[1], s[0], s[0]); if (reading.percent != before) progress(reading); }); }
+    @Override public void onRangeStart(String id, int a, int z, int frame) { with(id, i -> { int s = parts.get(i)[0]; v.mark(s, parts.get(i)[1], s + a, s + z); }); }
+    @Override public void onDone(String id) { with(id, i -> { if (i < parts.size() - 1) return; int[] s = parts.get(i); v.mark(s[0], s[1], s[1], s[1]); silence(); }); }
+    @Override public void onError(String id) { with(id, i -> { silence(); toast("Sesli okuma durdu. Yeniden başlatmak için Sürdür'e dokun."); }); }
+  };
+
+  /* sync */
 
   @Override public void sync() {
     ui.removeCallbacks(push);
@@ -73,29 +197,28 @@ public final class MainActivity extends Activity implements DayView.Host {
     if (busy) { again = true; return; }
     busy = true; v.status("EŞİTLENİYOR");
     final boolean send = p.getBoolean("bekliyor", false) && b != null;
-    final String out = send ? b.deviceFile(now("yyyy-MM-dd HH:mm")) : null;
+    Calendar week = Calendar.getInstance(); week.add(Calendar.DATE, -14);
+    final String out = send ? b.deviceFile(now("yyyy-MM-dd HH:mm")) + store.lines(DayView.key(week)) : null;
     if (send) p.edit().putBoolean("bekliyor", false).apply();
     net.execute(() -> {
-      String text = null, err = null; boolean sent = !send;
+      String err = null; boolean sent = !send, got = false; Set<String> fresh = new HashSet<>();
       try {
         GitHub g = new GitHub(repo, token);
         if (send) { g.write("palma.txt", out, "Palma: işaretler"); sent = true; }
-        text = g.read("brifing.txt");
+        pull(g, fresh); got = true;
       } catch (GitHub.Fail f) {
         err = f.code == 401 ? "Anahtar geçersiz ya da süresi dolmuş." : f.code == 403 || f.code == 404 ? "Anahtarın bu depoya izni yok ya da depo adı yanlış." : "GitHub hatası: " + f.code;
       } catch (Exception e) { err = "Bağlantı yok. İşaretlerin bu cihazda duruyor."; }
-      final String t = text, er = err; final boolean ok = sent;
+      final String er = err; final boolean ok = sent, all = got;
       ui.post(() -> {
         busy = false;
         SharedPreferences.Editor ed = p.edit();
         if (!ok) ed.putBoolean("bekliyor", true);
-        if (t != null) {
-          if (!t.equals(p.getString("brifing", ""))) ed.putString("brifing", t).putString("indi", now("yyyy-MM-dd"));
-          ed.putString("esitlendi", "EŞİTLENDİ " + now("HH:mm"));
-        }
+        if (fresh.contains("brifing.txt")) ed.putString("indi", now("yyyy-MM-dd"));
+        if (all) ed.putString("esitlendi", "EŞİTLENDİ " + now("HH:mm"));
         ed.apply();
         if (isDestroyed()) return;
-        if (t != null) load(t);
+        if (!fresh.isEmpty()) { covers.clear(); if (fresh.contains("brifing.txt") || fresh.contains("aliskanlik.txt") || fresh.contains("defter.txt") || fresh.contains("ikonlar.txt")) load(); shelves(); }
         show();
         if (er != null) toast(er);
         if (again) { again = false; sync(); }
@@ -103,13 +226,48 @@ public final class MainActivity extends Activity implements DayView.Host {
     });
   }
 
-  @Override public void read(DayView.Book k) { /* opens the EPUB in the Palma's reader, or the library page: after the design is approved */ }
-  @Override public void listen(DayView.Book k) { /* Android TextToSpeech, sentence by sentence: after the design is approved */ }
-  @Override public void voice(String what) { /* oku, dur, geri, ileri, hiz: with TextToSpeech, after the design is approved */ }
-  @Override public void finished(DayView.Book k) { k.percent = k.percent >= 100 ? 0 : 100; /* writing it to the week's receipt: after the design is approved */ }
-  @Override public void drink(int kind, int by) { v.drunk[kind] += by; v.invalidate(); /* saving: after the design is approved */ }
-  @Override public void habit(DayView.Habit h, String day) { if (!h.done.remove(day)) h.done.add(day); /* syncing: after the design is approved */ }
-  @Override public void web(String url) { /* opens the live Dashboard page: after the design is approved */ }
+  /** Brings what changed in the repository, by sha; a file counts as known only once it is safely on the device. */
+  private void pull(GitHub g, Set<String> fresh) throws Exception {
+    JSONArray root = g.list("");
+    for (int i = 0; i < root.length(); i++) {
+      JSONObject f = root.getJSONObject(i); String n = f.getString("name"), sha = f.getString("sha");
+      if (sha.equals(p.getString("sha/" + n, ""))) continue;
+      if (Arrays.asList(Store.FILES).contains(n)) Store.write(new File(store.dir, n), g.blob(sha));
+      else if (n.equals("kitaplar") || n.equals("kapaklar")) folder(g, n);
+      else continue;
+      p.edit().putString("sha/" + n, sha).apply(); fresh.add(n);
+    }
+    if (faces(fresh)) fresh.add("kapaklar");
+  }
+  private void folder(GitHub g, String dir) throws Exception {
+    JSONArray l = g.list(dir); Set<String> there = new HashSet<>();
+    for (int i = 0; i < l.length(); i++) {
+      JSONObject f = l.getJSONObject(i); String n = f.getString("name"), sha = f.getString("sha"), key = "sha/" + dir + "/" + n; there.add(n); File to = new File(store.dir, dir + "/" + n);
+      if (!f.getString("type").equals("file") || f.getLong("size") > 4_000_000 || to.exists() && sha.equals(p.getString(key, ""))) continue;
+      Store.write(to, g.blob(sha)); p.edit().putString(key, sha).apply();
+    }
+    File[] here = new File(store.dir, dir).listFiles(); if (dir.equals("kitaplar") && here != null) for (File f : here) if (!there.contains(f.getName()) && f.delete()) p.edit().remove("sha/" + dir + "/" + f.getName()).apply();
+  }
+
+  /** A podcast without a cover in the repository: Apple's public catalogue is asked once, with the show's name only. */
+  private boolean faces(Set<String> fresh) {
+    if (!fresh.contains("brifing.txt")) return false; boolean any = false;
+    for (Briefing.Section s : Briefing.parse(store.text("brifing.txt")).sections) if (s.name.equals("Dinlenecekler")) for (Briefing.Row r : s.rows) {
+      int c = r.text.indexOf(": "); if (c < 1) continue; String show = r.text.substring(0, c); File to = new File(store.dir, "kapaklar/" + Store.fileName(show));
+      if (to.exists() || p.contains("kapak/" + show)) continue;
+      try {
+        JSONArray a = new JSONObject(new String(get("https://itunes.apple.com/search?media=podcast&limit=5&country=TR&term=" + URLEncoder.encode(show, "UTF-8")), StandardCharsets.UTF_8)).getJSONArray("results");
+        for (int i = 0; i < a.length(); i++) if (same(a.getJSONObject(i).optString("collectionName"), show) && a.getJSONObject(i).optString("artworkUrl100").startsWith("https://")) { Store.write(to, get(a.getJSONObject(i).getString("artworkUrl100").replace("100x100", "300x300"))); any = true; break; }
+        p.edit().putBoolean("kapak/" + show, true).apply();
+      } catch (IOException | JSONException e) { /* its initial is drawn instead; asked again next time */ }
+    }
+    return any;
+  }
+  private static boolean same(String full, String show) { Locale t = new Locale("tr", "TR"); return full.toLowerCase(t).startsWith(show.toLowerCase(t)) || full.equalsIgnoreCase("The " + show); }
+  private static byte[] get(String url) throws IOException {
+    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+    try { c.setConnectTimeout(10000); c.setReadTimeout(15000); if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode()); try (InputStream in = c.getInputStream()) { return Store.bytes(in); } } finally { c.disconnect(); }
+  }
 
   @Override public void settings() {
     LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL);
@@ -121,9 +279,9 @@ public final class MainActivity extends Activity implements DayView.Host {
     l.addView(repo); l.addView(token);
     new AlertDialog.Builder(this).setTitle("Eşitleme").setView(l).setNegativeButton("Vazgeç", null)
         .setPositiveButton("Kaydet", (a, w) -> {
-          SharedPreferences.Editor e = p.edit().putString("repo", repo.getText().toString().trim());
-          String t = token.getText().toString().trim(); if (!t.isEmpty()) e.putString("token", t);
-          e.apply(); sync();
+          String t = token.getText().toString().trim(), r = repo.getText().toString().trim();
+          SharedPreferences.Editor e = p.edit().putString("repo", r); if (!t.isEmpty()) e.putString("token", t);
+          e.apply(); if (!r.isEmpty() && !p.getString("token", "").isEmpty()) sync();
         }).show();
   }
 

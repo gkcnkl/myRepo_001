@@ -93,7 +93,27 @@ final class Icons {
 
   /** "word | icon" lines from the private data repository: names that do not belong in public code. */
   static void words(String text) {
-    for (String l : text.split("\n")) { String[] p = l.split("\\|"); if (p.length == 2 && !l.startsWith("#")) EXTRA.put(p[0].trim(), p[1].trim()); }
+    for (String l : text.split("\n")) { String[] p = l.split("\\|"); if (l.startsWith("#")) continue;
+      if (p.length == 2) EXTRA.put(p[0].trim(), p[1].trim()); else if (p.length == 3) try { PILLS.put(p[0].trim(), new Object[] {p[1].trim(), Color.parseColor(p[2].trim())}); } catch (IllegalArgumentException e) { /* no such colour */ } }
+  }
+  private static final Map<String, Object[]> PILLS = new LinkedHashMap<>();   // word -> shape (obl, kap, yum, yuv), colour
+
+  /** A supplement as it looks: its tablets or capsules, as many as are taken, right-aligned at x. False when the word is not known. */
+  static boolean pills(Canvas c, String name, int n, float x, float cy, float width, float stroke, int ink) {
+    String t = name.toLowerCase(new Locale("tr", "TR")); Object[] q = null;
+    for (Map.Entry<String, Object[]> e : PILLS.entrySet()) if (t.contains(e.getKey())) { q = e.getValue(); break; }
+    if (q == null) return false;
+    String s = (String) q[0]; boolean round = s.equals("yuv"), cap = s.equals("kap"); n = Math.max(1, Math.min(round ? 6 : 3, n));
+    float w = round ? 16 : s.equals("yum") ? 34 : s.equals("obl") ? 28 : 36, h = cap ? 14 : 16, k = Math.min(width / 54, width / (n * w + (n - 1) * 2));
+    Paint f = new Paint(Paint.ANTI_ALIAS_FLAG), l = new Paint(Paint.ANTI_ALIAS_FLAG); f.setColor((Integer) q[1]); l.setColor(ink); l.setStyle(Paint.Style.STROKE); l.setStrokeWidth(stroke);
+    for (int i = n - 1; i >= 0; i--, x -= (w + 2) * k) {
+      RectF r = new RectF(x - w * k + stroke, cy - h * k / 2 + (round ? stroke : 0), x - stroke, cy + h * k / 2 - (round ? stroke : 0)); float a = r.height() / 2;
+      c.drawRoundRect(r, a, a, f); c.drawRoundRect(r, a, a, l);
+      if (cap) c.drawLine(r.centerX(), r.top, r.centerX(), r.bottom, l);
+      else if (s.equals("yum")) { l.setColor(Color.WHITE); c.drawLine(r.left + a, r.top + a * .6f, r.centerX(), r.top + a * .6f, l); l.setColor(ink); }
+      else if (!round) c.drawLine(r.centerX(), r.top + a * .5f, r.centerX(), r.bottom - a * .5f, l);
+    }
+    return true;
   }
 
   private static final int COFFEE = 0xFF4A3B33, MILKY = 0xFFB39C88, MATCHA = 0xFFA8C17C;

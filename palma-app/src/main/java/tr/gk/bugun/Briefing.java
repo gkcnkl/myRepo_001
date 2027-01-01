@@ -57,7 +57,28 @@ final class Briefing {
         if (!body.isEmpty()) s.rows.add(new Row(time, body, m == 'x' || m == '-' ? m : ' '));
       }
     }
-    return b;
+    b.arrange(); return b;
+  }
+
+  private static final List<String> ORDER = Arrays.asList("Takvim", "Yapılacaklar", "Takviyeler", "Alışkanlıklar", "Beslenme", "Ölçüler", "Dinlenecekler");
+  private static final List<String> FOOD = Arrays.asList("Protein", "Su", "Kalori", "Karbonhidrat", "Yağ", "Lif", "Kafein");
+  /** The section with this name, made when the file has none. */
+  Section section(String name) { for (Section s : sections) if (s.name.equals(name)) return s; Section s = new Section(name); sections.add(s); sort(); return s; }
+  private void sort() { sections.sort(Comparator.comparingInt(s -> ORDER.contains(s.name) ? ORDER.indexOf(s.name) : 1)); }
+  /** The day always reads calendar first, then tasks. Older files keep the measures under the habits: food and the rest get their own sections. */
+  private void arrange() {
+    for (Section s : new ArrayList<>(sections)) if (s.name.equals("Alışkanlıklar") && !s.measures.isEmpty()) {
+      for (Measure m : s.measures) section(FOOD.contains(m.label) ? "Beslenme" : "Ölçüler").measures.add(m);
+      s.measures.clear();
+    }
+    sort();
+  }
+  /** Habits and supplements the file does not list come from the device's own list. */
+  void fill(List<DayView.Habit> habits, int weekday) {
+    for (String g : new String[] {"Takviyeler", "Alışkanlıklar"}) {
+      Section s = section(g); if (!s.rows.isEmpty()) continue;
+      for (DayView.Habit h : habits) if (h.group.equals(g) && (h.weekday == 0 || h.weekday == weekday)) { Row r = new Row(h.time, h.name, ' '); if (h.done.contains(day)) r.local = 'x'; s.rows.add(r); }
+    }
   }
 
   private static String[] split(String s) { String[] p = s.split("\\|"); for (int i = 0; i < p.length; i++) p[i] = p[i].trim(); return p; }
