@@ -30,13 +30,13 @@ cut(r'<!--@cihaz-->.*?<!--@-->', f'''<details class="sec" id="sw"><summary>{ICON
 <div class="acts"><button type="button" id="k_out">Anahtarı bu tarayıcıdan sil</button></div>
 </details>''')
 cut(r'//@cihaz\n.*?//@\n')
-swap('<div class="sec" style="margin-top:26px">\n', f'''<form class="sec" id="kf">
+swap('<div class="sec" style="margin-top:24px">\n', f'''<form class="sec" id="kf">
 <h2>{ICON}{KEY}Erişim</h2><div class="hr"></div>
 <label class="fld"><span>GitHub erişim anahtarı</span><input id="k" type="password" autocomplete="current-password"></label>
 <div class="acts"><button type="submit" class="pri">Aç</button><span class="state" id="k_st" role="status" hidden></span></div>
 <div class="kaynak">Yalnız x3-sync deposuna, yalnız "Contents: Read and write" izni olan bir anahtar. Bu tarayıcıda durur, yalnız GitHub'a gönderilir. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Anahtar oluştur</a></div>
 </form>
-<div class="sec" style="margin-top:26px">
+<div class="sec" style="margin-top:24px">
 ''')
 swap('</style>', '''a{color:var(--mor);text-underline-offset:3px}
 .row button{flex:none}

@@ -74,17 +74,36 @@ summary:after{content:'';flex:none;width:7px;height:7px;border:solid var(--ink);
 details[open]>summary:after{transform:rotate(-135deg);margin-bottom:-4px}
 details.in summary{font:600 14px/1.3 var(--text)}
 details .kaynak{margin-bottom:14px}
-/* The shelf: books stand and lie in turn under a string of lights. */
-.shelf{position:relative;display:flex;align-items:flex-end;gap:2px;height:188px;padding:0 6px;border-bottom:1.3px solid var(--ink);margin-bottom:8px}
+/* The shelves as on the Palma: what you add stands and lies as books,
+   newsletters are thin files, field scans are binders. */
+.grp{display:flex;align-items:center;gap:10px;border-top:1px solid var(--ink);padding-top:9px}
+#mail:not(:empty){padding-bottom:22px}#mail .grp{margin-top:30px}
+.grp b{font-weight:600;letter-spacing:.06em}
+.shelf{position:relative;display:flex;align-items:flex-end;height:188px;padding:0 6px;border-bottom:1.3px solid var(--ink);margin-bottom:8px}
 .shelf:after{content:'';position:absolute;left:0;right:0;bottom:-8px;height:6px;background:var(--sand);border:1.3px solid var(--ink)}
-.shelf .lit{position:absolute;left:0;top:4px;fill:none;stroke:var(--ink);stroke-width:1.3}
-.shelf .lamp{margin-left:10px;fill:none;stroke:var(--ink);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
-.shelf button{min-height:0;padding:0;text-decoration:none;border:1.3px solid var(--ink);font-size:12px;display:block;position:relative;overflow:hidden;text-align:left}
-.shelf .up{flex:none}
-.shelf .up span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-90deg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
-.pile{flex:none;display:flex;flex-direction:column;margin:0 6px}
-.pile button{height:30px;padding:0 10px;white-space:nowrap;text-overflow:ellipsis;margin-top:-1.3px}
-.shelf [aria-pressed=true]{outline:3px solid var(--lila);outline-offset:1px;z-index:1;overflow:visible}
+.shelf svg{fill:none;stroke:var(--ink);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+.shelf .lit{position:absolute;left:0;top:4px}
+.shelf .lamp{margin-left:10px;flex:none}
+.shelf button{min-height:0;padding:0;text-decoration:none;font-size:12px;display:block;position:relative;text-align:left;flex:none}
+.shelf .bk{border:1.3px solid var(--ink);overflow:hidden}
+.shelf .bk:before,.shelf .bk:after{content:'';position:absolute;background:currentColor}
+.shelf .up:before,.shelf .up:after{left:0;right:0;height:1.3px}.shelf .up:before{top:6px}.shelf .up:after{bottom:6px}
+.pile .bk:before,.pile .bk:after{top:0;bottom:0;width:1.3px}.pile .bk:before{left:6px}.pile .bk:after{right:6px}
+.up+.up{margin-left:1.5px}
+.turn{position:absolute;transform:translate(-50%,-50%) rotate(-90deg);overflow:hidden}
+.up .turn{left:50%;top:50%;white-space:nowrap;text-overflow:ellipsis;text-align:center}
+.pile{flex:none;position:relative;margin:0 8px}
+.shelf .pile .bk{height:30px;padding:0 13px;white-space:nowrap;text-overflow:ellipsis;margin-top:-1.3px;line-height:27px}
+.pile .gl{position:absolute;right:16px;top:-27px}
+.tall{height:232px;gap:9px;margin-bottom:38px}.wide{height:176px;gap:10px;margin-bottom:38px}
+.tall svg.o,.wide svg.o{position:absolute;left:0;top:0;overflow:visible}
+.tall .turn{left:19px;top:91px;width:136px;line-height:15px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.dt{position:absolute;left:0;right:0;text-align:center;font:400 11px/13px var(--text)}
+.dt b{display:block;font:500 16px/17px var(--display)}
+.tall .dt{bottom:2px}.wide .dt{top:16px;font-size:11.5px;line-height:15px}.wide .dt b{font-size:21px;line-height:24px}
+.nm{position:absolute;left:2px;right:2px;top:70px;text-align:center;font:600 10px/13px var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc{position:absolute;left:-8px;right:-8px;bottom:-30px;text-align:center;font:400 12.5px/16px var(--text);color:var(--muted)}.pc.on{color:var(--ink)}
+.shelf [aria-pressed=true]{outline:3px solid var(--lila);outline-offset:2px;z-index:1}
 .pick{display:flex;gap:16px;align-items:center;padding:16px 0 10px;border-bottom:1px solid var(--line)}
 .pick .rt{font:500 19px/1.3 var(--display)}
 .pb{height:6px;background:var(--line);margin-top:8px}.pb i{display:block;height:6px;background:var(--lila)}
@@ -121,10 +140,8 @@ body.drop .shelf{border-bottom-color:var(--lila)}body.drop #drop{color:var(--mor
 <div class="rule"></div>
 <div class="dateline"><span class="d" id="clock">Saat ayarlanıyor…</span><span id="dl_books"></span><span id="dl_tasks"></span></div>
 
-<div class="sec" style="margin-top:26px">
-<h2><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="4" height="15.5"/><rect class="t" x="8" y="7" width="4" height="13"/><path d="M13.5 7.5 17 6.5 20.5 19 17 20ZM3 20H21"/></svg>Kitaplar</h2>
+<div class="sec" style="margin-top:24px">
 <div id="books"><div class="empty">Yükleniyor…</div></div>
-<div id="pick"></div>
 <div class="acts">
 <label class="file pri">Kitap ekle<input type="file" id="bf" accept=".epub,.txt,application/epub+zip,text/plain" multiple></label>
 <label class="opt"><input type="checkbox" id="fit" checked> Cihaza uygun hale getir</label>
@@ -132,6 +149,7 @@ body.drop .shelf{border-bottom-color:var(--lila)}body.drop #drop{color:var(--mor
 </div>
 <progress id="bp" max="100" value="0" aria-label="Yükleme" hidden></progress>
 <div class="kaynak" id="drop">EPUB (DRM'siz) ya da TXT. Bilgisayarda dosyayı sayfaya sürükleyip bırakabilirsin. Uygun hale getirme, gömülü fontları siler ve resimleri ekrana göre küçültür.</div>
+<div id="mail"></div>
 </div>
 
 <div class="sec">
@@ -329,42 +347,61 @@ document.getElementById('save').onclick=function(){
 var books=document.getElementById('books'),bst=document.getElementById('bst'),bp=document.getElementById('bp');
 function bshow(m){mark(bst,m)}
 function esc(x){return x.replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-var list=[],sel='',pick=document.getElementById('pick');
+var list=[],sel='',mail=document.getElementById('mail');
 var CLOTH=[['#3e2063','#fff'],['#d5c9ec','#1a1a1a'],['#efede9','#1a1a1a'],['#7a5bb0','#fff'],['#f4f3f1','#1a1a1a'],['#1a1a1a','#fff']];
+var MON=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 function hash(x){for(var h=7,i=0;i<x.length;i++)h=(h*31+x.charCodeAt(i))>>>0;return h}
-function lights(w){var n=Math.max(2,Math.round(w/125)),b=w/n,d='M0 2',o='';
-  for(var i=0;i<n;i++){d+='Q'+(b*(i+.5))+' 28 '+(b*(i+1))+' 2';
-    for(var j=0;j<5;j++){var k=(j+.5)/5,x=b*(i+k),y=2+52*k*(1-k);o+='<ellipse cx="'+x.toFixed(1)+'" cy="'+(y+6.5).toFixed(1)+'" rx="3.2" ry="4.4" fill="#f6cf5b"/>'}}
-  return '<svg class="lit" aria-hidden="true" width="'+w+'" height="32"><path d="'+d+'"/>'+o+'</svg>'}
+function lights(w){var n=Math.max(2,Math.round(w/125)),b=w/n,d='M0 2',o='<circle cx="1.8" cy="2" r="1.8" fill="#1a1a1a"/>';
+  for(var i=0;i<n;i++){d+='Q'+(b*(i+.5))+' 28 '+(b*(i+1))+' 2';o+='<circle cx="'+Math.min(w-1.8,b*(i+1))+'" cy="2" r="1.8" fill="#1a1a1a"/>';
+    for(var j=0;j<5;j++){var k=(j+.5)/5,x=(b*(i+k)).toFixed(1),y=2+52*k*(1-k);o+='<path stroke-width="3" stroke-linecap="butt" d="M'+x+' '+y.toFixed(1)+'v3"/><ellipse cx="'+x+'" cy="'+(y+7).toFixed(1)+'" rx="3.2" ry="4.2" fill="#f6cf5b"/>'}}
+  return '<svg class="lit" aria-hidden="true" width="'+w+'" height="34">'+'<path d="'+d+'"/>'+o+'</svg>'}
 var LAMP='<svg class="lamp" aria-hidden="true" width="56" height="86" viewBox="0 0 60 86"><path fill="#f4f3f1" d="M29 79V30H32V79Z"/><path fill="#d5c9ec" d="M8 34C8 12 53 12 53 34ZM14 85C14 80 20 79 24 79H37C41 79 47 80 47 85Z"/><path d="M30.5 17.5V13M43 34V45"/><circle cx="30.5" cy="11.5" r="1.5"/><circle cx="43" cy="47" r="1.8"/></svg>';
-// Books stand in fours and lie in threes; a new board starts when one is full.
+var GLASS='<svg class="gl" aria-hidden="true" width="74" height="28" viewBox="0 0 74 28"><path d="M2 8C6 2 12 2 15 7M50 8C56 2 66 0 72 5M31 17C33 13 36 13 38 16"/><circle cx="20" cy="17" r="10" fill="#d5c9ec"/><circle cx="48" cy="17" r="10" fill="#d5c9ec"/></svg>';
+var IC={o:'<path class="t" d="M3.5 6C7 4.500 10 5 12 7V19.500C10 17.500 7 17 3.500 18.500Z"/><path d="M12 7C14 5 17 4.500 20.500 6V18.500C17 17 14 17.500 12 19.500"/>',
+  b:'<path d="M3.500 5H17V19H5.500C4.300 19 3.500 18.200 3.500 17ZM17 9H20.500V17C20.500 18.200 19.700 19 18.700 19C17.700 19 17 18.200 17 17M12 8.500H14.500M12 11.500H14.500M6 14.500H14.500"/><path class="t" d="M6 8.500H10V11.500H6Z"/>',
+  s:'<path class="t" d="M4 3.500H11V20.500H4ZM13 3.500H20V20.500H13Z"/><path d="M6 7H9M15 7H18"/><circle cx="7.500" cy="16" r="1.300"/><circle cx="16.500" cy="16" r="1.300"/>'};
+// Own books stand in fours and lie in threes; a new board starts when one is full.
 function shelve(){
-  var W=Math.max(240,books.clientWidth),room=W-16,rows=[],cur='',x=0;
-  function put(h,w){if(x&&x+w>room){rows.push([cur,x]);cur='';x=0}cur+=h;x+=w}
-  function tag(b,cls,css,inner){var c=CLOTH[hash(b.n)%6];return '<button type="button" class="'+cls+'" data-b="'+esc(b.n)+'" title="'+esc(b.t)+'" aria-pressed="'+(b.n===sel)+'" style="background:'+c[0]+';color:'+c[1]+';'+css+'">'+inner+'</button>'}
-  for(var i=0,k=0;i<list.length;k++){
-    if(k%2&&list.length-i>2){var p=list.slice(i,i+3),w=Math.min(190,room);put('<div class="pile">'+p.map(function(b){return tag(b,'',"width:"+(w-hash(b.n)%24)+'px',esc(b.t))}).join('')+'</div>',w+14);i+=3}
-    else for(var j=0;j<4&&i<list.length;j++,i++){var b=list[i],q=hash(b.n),h=118+q%28;put(tag(b,'up','width:'+(32+q%3*4)+'px;height:'+h+'px','<span style="width:'+(h-16)+'px">'+esc(b.t)+'</span>'),34+q%3*4)}
+  var W=Math.max(240,books.clientWidth),room=W-12,G={o:[],b:[],s:[]};
+  list.forEach(function(b){G[b.k].push(b)});
+  function tag(b,cls,css,inner){return '<button type="button" class="'+cls+'" data-b="'+esc(b.n)+'" aria-label="'+esc(b.t)+'" title="'+esc(b.t)+'" aria-pressed="'+(b.n===sel)+'" style="'+css+'">'+inner+'</button>'}
+  function cloth(b){var c=CLOTH[hash(b.n)%6];return 'background:'+c[0]+';color:'+c[1]+';'}
+  function rows(items,cls){var o='',cur='',x=0,lamp=!cls;
+    function end(){o+='<div class="shelf '+cls+'">'+lights(W)+cur+(lamp&&room-x>70?LAMP:'')+'</div>'}
+    items.forEach(function(i){if(x&&x+i[1]>room){end();cur='';x=0}cur+=i[0];x+=i[1]});end();return o}
+  function head(k,name){return '<h2 class="grp"><svg viewBox="0 0 24 24" aria-hidden="true">'+IC[k]+'</svg>'+name+'<b>· '+G[k].length+'</b></h2>'}
+  function info(k){var s=G[k].filter(function(b){return b.n===sel})[0];
+    return s?'<div class="pick"><div class="rb"><div class="rt">'+esc(s.t)+'</div><div class="rm">'+esc(s.m)+'</div>'+(s.p>=0?'<div class="pb"><i style="width:'+s.p+'%"></i></div>':'')+'</div><button type="button" data-n="'+esc(s.n)+'">Sil</button></div>':''}
+  function read(b){return '<span class="pc'+(b.p>0?' on':'')+'">'+(b.p>=100?'bitti':b.p>0?'%'+b.p:'yeni')+'</span>'}
+  var it=[],l=G.o;
+  for(var i=0,k=0;i<l.length;k++){
+    if(k%2&&l.length-i>2){var p=l.slice(i,i+3),w=Math.min(172,room-16);it.push(['<div class="pile">'+GLASS+p.map(function(b){return tag(b,'bk',cloth(b)+'width:'+(w-hash(b.n)%24)+'px',esc(b.t))}).join('')+'</div>',w+16]);i+=3}
+    else for(var j=0;j<4&&i<l.length;j++,i++){var b=l[i],q=hash(b.n),h=118+q%28,bw=32+q%3*4;it.push([tag(b,'bk up',cloth(b)+'width:'+bw+'px;height:'+h+'px','<span class="turn" style="width:'+(h-24)+'px">'+esc(b.t)+'</span>'),bw+1.5])}
   }
-  rows.push([cur,x]);
-  books.innerHTML=rows.map(function(r){return '<div class="shelf">'+lights(W)+r[0]+(room-r[1]>70?LAMP:'')+'</div>'}).join('');
-  var s=list.filter(function(b){return b.n===sel})[0];
-  pick.innerHTML=s?'<div class="pick"><div class="rb"><div class="rt">'+esc(s.t)+'</div><div class="rm">'+esc(s.m)+'</div>'+(s.p>=0?'<div class="pb"><i style="width:'+s.p+'%"></i></div>':'')+'</div><button type="button" data-n="'+esc(s.n)+'">Sil</button></div>'
-    :'<div class="empty">'+(list.length?'Bir kitaba dokununca bilgisi ve silme düğmesi burada çıkar.':'Raf boş. İlk kitabını aşağıdan ekle.')+'</div>';
+  books.innerHTML=head('o','Eklediğim kitaplar')+rows(it,'')+(info('o')||(l.length?'':'<div class="empty">İlk kitabını buradan ekle.</div>'));
+  var o='';
+  if(G.b.length)o+=head('b','Bültenler')+rows(G.b.map(function(b){var g=b.p>0?'#d5c9ec':hash(b.t)%2?'#f4f3f1':'#efede9';
+    return [tag(b,'','width:38px;height:199px','<svg class="o" aria-hidden="true" width="38" height="199"><path fill="'+g+'" d="M.6 199V9L5.500.6H22L27 9H37.400V199Z"/><path d="M.6 15H37.400M.6 163H37.400"/></svg><span class="turn">'+esc(b.t)+'</span><span class="dt"><b>'+b.d[1]+'</b>'+b.d[0].slice(0,3)+'</span>'+read(b)),47]}),'tall')+info('b');
+  if(G.s.length)o+=head('s','Alan taramaları')+rows(G.s.map(function(b){
+    return [tag(b,'','width:62px;height:140px','<svg class="o" aria-hidden="true" width="62" height="140"><path fill="#d5c9ec" d="M.6.6H61.400V140H.6Z"/><path fill="#f4f3f1" d="M9 11H53V58H9Z"/><circle fill="#f4f3f1" cx="31" cy="116" r="10"/></svg><span class="dt"><b>'+b.d[1]+'</b>'+b.d[0]+'</span><span class="nm">'+esc(b.t.replace(/^Alan Taraması\s*[·-]?\s*/,''))+'</span>'+read(b)),72]}),'wide')+info('s');
+  mail.innerHTML=o;
 }
 var lastW=0;window.addEventListener('resize',function(){if(books.clientWidth!==lastW){lastW=books.clientWidth;if(document.querySelector('.shelf'))shelve()}});
-books.onclick=function(e){var b=e.target.closest('[data-b]');if(!b)return;var n=b.getAttribute('data-b');sel=sel===n?'':n;shelve();
-  [].forEach.call(books.querySelectorAll('[data-b]'),function(x){if(x.getAttribute('data-b')===n)x.focus({preventScroll:true})})};
+[books,mail].forEach(function(x){x.onclick=function(e){
+  var b=e.target.closest('[data-b]'),d=e.target.closest('[data-n]');if(d){drop(d.getAttribute('data-n'));return}if(!b)return;
+  var n=b.getAttribute('data-b');sel=sel===n?'':n;shelve();
+  [].forEach.call(x.querySelectorAll('[data-b]'),function(y){if(y.getAttribute('data-b')===n)y.focus({preventScroll:true})})}});
+// A dated file came with the post; a field scan says so in its name.
+function kind(n,t){var d=/^(\d{4})-(\d\d)-(\d\d) /.exec(n);return{k:!d?'o':/Alan Taraması/.test(n+t)?'s':'b',d:d?[MON[d[2]-1]||'',+d[3]]:null}}
 function loadBooks(){
   fetch('/kitaplar').then(function(r){return r.text()}).then(function(x){
     var rows=x.split('\n').filter(Boolean);
     document.getElementById('dl_books').textContent=rows.length+' kitap';
-    list=rows.map(function(r){var c=r.split('\t'),p=/%(\d+)/.exec(c[2]||'');return{n:c[0],t:c[1]||c[0],m:c[2]||'',p:p?+p[1]:-1}});
+    list=rows.map(function(r){var c=r.split('\t'),p=/%(\d+)/.exec(c[2]||'');var q=kind(c[0],c[1]||'');return{n:c[0],t:(c[1]||c[0]).replace(/^\d{4}-\d\d-\d\d /,''),m:c[2]||'',p:p?+p[1]:-1,k:q.k,d:q.d}}).sort(function(a,b){return a.k==='o'||b.k==='o'?0:a.n<b.n?1:-1});
     shelve();
   }).catch(function(){books.innerHTML='<div class="empty">Liste alınamadı.</div>'});
 }
-pick.onclick=function(e){
-  var n=e.target.getAttribute&&e.target.getAttribute('data-n');if(!n)return;
+function drop(n){
   if(!confirm(n+' silinsin mi?'))return;
   fetch('/kitap-sil',{method:'POST',body:n}).then(function(r){return r.text()}).then(function(m){sel='';bshow(m);loadBooks()}).catch(function(){bshow('Silinemedi, hata')});
 };

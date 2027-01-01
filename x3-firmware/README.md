@@ -155,22 +155,22 @@ biçim anlaşılmamıştır (`2026-11-10 15:30` biçimi de kabul edilir).
 
 **Güncelleme** (cihazda zaten bu yazılım varsa): yalnız uygulamayı yazar;
 eşitleme ayarları, Wi-Fi şifreleri ve okuma ayarları (NVS, 0x9000) korunur.
-`release/x3-bugun-v0.29.0-guncelleme.bin` dosyasını esptool klasörüne kopyala:
+`release/x3-bugun-v0.29.1-guncelleme.bin` dosyasını esptool klasörüne kopyala:
 
 ```
-.\esptool --port COM14 --baud 921600 write-flash 0x10000 x3-bugun-v0.29.0-guncelleme.bin
+.\esptool --port COM14 --baud 921600 write-flash 0x10000 x3-bugun-v0.29.1-guncelleme.bin
 ```
 
 **İlk kurulum** (orijinal yazılımdan geçerken): tek parça imaj 0x0'dan yazılır
 ve NVS'yi de siler, ayarlar yeniden girilir.
 
 ```
-.\esptool --port COM14 --baud 921600 write-flash 0 x3-bugun-v0.29.0-ilk-kurulum.bin
+.\esptool --port COM14 --baud 921600 write-flash 0 x3-bugun-v0.29.1-ilk-kurulum.bin
 ```
 
 ## Kablosuz güncelleme
 
-0.29.0 bir kez USB ile yüklendikten sonra yeni sürümler kablosuz da kurulur:
+0.29.1 bir kez USB ile yüklendikten sonra yeni sürümler kablosuz da kurulur:
 
 - **Her yerden:** özel eşitleme deposunda `yazilim/x3.txt` ("sürüm bayt sha256")
   ve `yazilim/x3.bin` durur. Aktarım sayfasının ev dışından açılan hâlinde

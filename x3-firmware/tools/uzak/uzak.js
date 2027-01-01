@@ -78,7 +78,7 @@
   function software() {
     return Promise.all(['yazilim/x3.txt', 'yazilim/x3-kur.txt', 'cihaz.txt', 'yazilim/palma.txt', 'palma.txt'].map(text)).then(function (a) {
       var x = ver(a[0]), go = ver(a[1]), on = has(a[2]), p = ver(a[3]), pon = has(a[4]), wait = on && go && newer(go, on), up = on && x && newer(x, on) && !(wait && go === x), pup = p && pon && newer(p, pon);
-      $('v_x3').textContent = !x ? 'Hazır sürüm yok.' : !on ? 'Hazır sürüm ' + x + '. Cihaz sürümünü henüz bildirmedi: uzaktan güncelleme, 0.29.0 bir kez USB ile yüklendikten sonra çalışır.'
+      $('v_x3').textContent = !x ? 'Hazır sürüm yok.' : !on ? 'Hazır sürüm ' + x + '. Cihaz sürümünü henüz bildirmedi: uzaktan güncelleme, bu sürüm bir kez USB ile yüklendikten sonra çalışır.'
         : wait ? 'Cihazda ' + on + '. ' + go + ' onaylandı, sonraki eşitlemede kurulur.' : up ? 'Cihazda ' + on + ', yeni sürüm ' + x + '.' : 'Cihazda ' + on + ', güncel.';
       $('v_go').hidden = !up; $('v_no').hidden = !wait; $('v_go').onclick = function () { act(put('yazilim/x3-kur.txt', new Blob([a[0]]), 'Aktarım sayfası: X3 ' + x + ' onaylandı')); };
       $('v_no').onclick = function () { act(remove('yazilim/x3-kur.txt', 'Aktarım sayfası: X3 güncellemesinden vazgeçildi')); };
