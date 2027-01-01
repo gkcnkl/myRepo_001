@@ -31,7 +31,7 @@ test {
   systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
   systemProperty 'out', System.getProperty('out', "$buildDir/preview")
   systemProperty 'briefing', System.getProperty('briefing', '')
-  ['kitaplar', 'kapaklar', 'defter'].each { systemProperty it, System.getProperty(it, '') }
+  ['kitaplar', 'kapaklar', 'ozet', 'ikonlar', 'ilk', 'defter'].each { systemProperty it, System.getProperty(it, '') }
   testLogging { exceptionFormat 'full' }
 }
 def ver = '0.1.0', code = '1'
