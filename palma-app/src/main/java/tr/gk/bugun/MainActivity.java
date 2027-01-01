@@ -35,13 +35,14 @@ public final class MainActivity extends Activity implements DayView.Host {
     if (p.getString("token", "").isEmpty()) settings();
   }
   @Override protected void onResume() { super.onResume(); show(); if (!p.getString("token", "").isEmpty()) sync(); }
-  @Override protected void onPause() { super.onPause(); if (ui.hasCallbacks(push)) { ui.removeCallbacks(push); sync(); } }
+  @Override protected void onPause() { super.onPause(); if (note != null) note.save(); if (ui.hasCallbacks(push)) { ui.removeCallbacks(push); sync(); } }
   @Override protected void onDestroy() { super.onDestroy(); if (tts != null) tts.shutdown(); net.shutdown(); }
-  @Override public void onBackPressed() { if (!v.back()) super.onBackPressed(); }
+  @Override public void onBackPressed() { if (note != null) note.leave(); else if (!v.back()) super.onBackPressed(); }
 
   @Override public boolean onKeyDown(int k, KeyEvent e) {   // the Palma's volume and page keys turn pages; while it reads aloud, volume is volume
     boolean volume = k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_UP;
     if (volume && on) return super.onKeyDown(k, e);
+    if (note != null && (volume || k == KeyEvent.KEYCODE_PAGE_DOWN || k == KeyEvent.KEYCODE_PAGE_UP)) { note.turn(k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_PAGE_DOWN ? 1 : -1); return true; }
     if (k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_PAGE_DOWN) { v.turn(1); return true; }
     if (k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_PAGE_UP) { v.turn(-1); return true; }
     return super.onKeyDown(k, e);
@@ -123,8 +124,37 @@ public final class MainActivity extends Activity implements DayView.Host {
   /* shelf */
 
   @Override public void progress(DayView.Book k) { store.percent(k, k.percent, now("yyyy-MM-dd HH:mm")); changed(); }
-  @Override public void finished(DayView.Book k) { k.percent = k.percent >= 100 ? 0 : 100; progress(k); v.entries(store.entries(books)); v.invalidate(); }
+  @Override public void finished(DayView.Book k) { k.percent = k.percent >= 100 ? 0 : 100; progress(k); if (!k.letter()) { k.count(); shelves(); } v.entries(store.entries(books)); v.invalidate(); }
   @Override public void read(DayView.Book k) { if (k.letter()) letter(k); else for (String[] l : Links.parse(store.text("defter.txt"))) if (l[1].equals("Kütüphanem")) { web(l[3]); return; } }
+  @Override public void at(DayView.Book k, String day, int value) {
+    k.set(day, value); store.days(k); boolean end = k.total > 0 && k.at() >= k.total;
+    if (end != k.percent >= 100 && k.total > 0) finished(k); else { k.count(); shelves(); changed(); v.invalidate(); }   // the last page finishes the book
+  }
+  /** Typed numbers: a day's place, or with no day the book's length and whether it is counted in pages or minutes. */
+  @Override public void ask(DayView.Book k, String day) {
+    LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); int q = (int) (22 * getResources().getDisplayMetrics().density); l.setPadding(q, q / 2, q, 0);
+    EditText n = new EditText(this); n.setInputType(InputType.TYPE_CLASS_NUMBER); int now = day == null ? k.total : k.at(day); n.setText(now > 0 ? String.valueOf(now) : ""); n.selectAll(); l.addView(n);
+    CheckBox min = new CheckBox(this); min.setText("Sesli kitap, dakikayla say"); min.setChecked(k.unit.equals("dakika")); if (day == null) l.addView(min);
+    new AlertDialog.Builder(this).setTitle(day == null ? "Kitabın toplamı" : "Kaldığım " + k.unit).setView(l).setNegativeButton("Vazgeç", null).setPositiveButton("Kaydet", (a, w) -> {
+      int x; try { x = Integer.parseInt(n.getText().toString().trim()); } catch (NumberFormatException e) { return; }
+      if (day != null) { at(k, day, x); return; }
+      k.total = x; k.unit = min.isChecked() ? "dakika" : "sayfa"; store.days(k); k.count(); shelves(); changed(); v.invalidate();
+    }).show();
+  }
+
+  /* handwriting */
+
+  private Note note;
+  @Override public void note(DayView.Book k) {
+    note = new Note(this, k.title, Note.file(getFilesDir(), k.title), p.getBoolean("kalem", false), new Note.Host() {
+      public void pen() { p.edit().putBoolean("kalem", true).apply(); }
+      public void saved(String file) { Set<String> w = new HashSet<>(p.getStringSet("notlar", Collections.<String>emptySet())); w.add(file); p.edit().putStringSet("notlar", w).apply(); changed(); }
+      public void close() { closeNote(); store.fill(k); v.invalidate(); }
+    });
+    note.setFitsSystemWindows(true); setContentView(note);
+  }
+  private void closeNote() { if (note == null) return; note.save(); note = null; setContentView(v); }
+
   @Override public void listen(DayView.Book k) { if (letter(k)) voice("oku"); }
   private boolean letter(DayView.Book k) {
     try { text = new Epub(new File(store.dir, "kitaplar/" + k.file)).text(); } catch (IOException | RuntimeException e) { text = ""; }
@@ -206,11 +236,13 @@ public final class MainActivity extends Activity implements DayView.Host {
     Calendar week = Calendar.getInstance(); week.add(Calendar.DATE, -14);
     final String out = send ? b.deviceFile(now("yyyy-MM-dd HH:mm")) + store.lines(DayView.key(week)) : null;
     if (send) p.edit().putBoolean("bekliyor", false).apply();
+    final Set<String> ink = new HashSet<>(p.getStringSet("notlar", Collections.<String>emptySet())); p.edit().remove("notlar").apply();
     net.execute(() -> {
       String err = null; boolean sent = !send, got = false; Set<String> fresh = new HashSet<>();
       try {
         GitHub g = new GitHub(repo, token);
         if (send) { g.write("palma.txt", out, "Palma: işaretler"); sent = true; }
+        for (Iterator<String> i = ink.iterator(); i.hasNext(); ) { String n = i.next(); g.write("kitapnotlari/" + n, Store.read(new File(getFilesDir(), "kitapnotlari/" + n)), "Palma: kitap notu"); i.remove(); }
         pull(g, fresh); got = true;
       } catch (GitHub.Fail f) {
         err = f.code == 401 ? "Anahtar geçersiz ya da süresi dolmuş." : f.code == 403 || f.code == 404 ? "Anahtarın bu depoya izni yok ya da depo adı yanlış." : "GitHub hatası: " + f.code;
@@ -220,6 +252,7 @@ public final class MainActivity extends Activity implements DayView.Host {
         busy = false;
         SharedPreferences.Editor ed = p.edit();
         if (!ok) ed.putBoolean("bekliyor", true);
+        if (!ink.isEmpty()) { ink.addAll(p.getStringSet("notlar", Collections.<String>emptySet())); ed.putStringSet("notlar", ink); }
         if (fresh.contains("brifing.txt")) ed.putString("indi", now("yyyy-MM-dd"));
         if (all) ed.putString("esitlendi", "EŞİTLENDİ " + now("HH:mm"));
         ed.apply();
@@ -240,6 +273,9 @@ public final class MainActivity extends Activity implements DayView.Host {
       if (sha.equals(p.getString("sha/" + n, ""))) continue;
       if (Arrays.asList(Store.FILES).contains(n)) Store.write(new File(store.dir, n), g.blob(sha));
       else if (n.equals("kitaplar") || n.equals("kapaklar")) folder(g, n);
+      else if (n.equals("kitapnotlari")) {   // only what this device lacks, after a new install; what is here is the newer one
+        JSONArray l = g.list(n); for (int j = 0; j < l.length(); j++) { JSONObject x = l.getJSONObject(j); File to = new File(getFilesDir(), "kitapnotlari/" + x.getString("name")); if (!to.exists() && x.getString("name").endsWith(".json")) Store.write(to, g.blob(x.getString("sha"))); }
+      }
       else continue;
       p.edit().putString("sha/" + n, sha).apply(); fresh.add(n);
     }

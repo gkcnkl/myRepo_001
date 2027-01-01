@@ -47,7 +47,7 @@ public class BugunTest {
       public void toggled(Briefing.Section s, Briefing.Row r, boolean c) { got.add(r.text + c); }
       public void sync() { got.add("sync"); } public void settings() { got.add("settings"); }
       public void read(DayView.Book b) { got.add("read " + b.title); } public void finished(DayView.Book b) { got.add("finished " + b.title); } public void listen(DayView.Book b) { got.add("listen " + b.title); } public void voice(String w) { got.add(w); } public void web(String u) { got.add(u); }
-      public void habit(DayView.Habit h, String day) { got.add(h.name + day); } public void drink(int k, int by) { got.add(k + " " + by); } public void progress(DayView.Book b) { }
+      public void habit(DayView.Habit h, String day) { got.add(h.name + day); } public void drink(int k, int by) { got.add(k + " " + by); } public void progress(DayView.Book b) { } public void at(DayView.Book b, String d, int n) { } public void ask(DayView.Book b, String d) { } public void note(DayView.Book b) { }
     };
     v.draw(new Canvas(Bitmap.createBitmap(824, 1648, Bitmap.Config.ARGB_8888)));
     v.tap(400, (136 + 36 + 20) * 2, false); v.tap(400, (136 + 36 + 20) * 2, true); v.tap(780, 30, false);
@@ -113,6 +113,7 @@ public class BugunTest {
     return (DayView.Host) java.lang.reflect.Proxy.newProxyInstance(BugunTest.class.getClassLoader(), new Class<?>[] {DayView.Host.class}, (p, m, a) -> {
       if (m.getName().equals("progress")) return null;
       if (m.getName().equals("finished")) ((DayView.Book) a[0]).percent = 100;
+      if (m.getName().equals("at")) { ((DayView.Book) a[0]).set((String) a[1], (Integer) a[2]); got.add("at " + a[1] + " " + a[2]); return null; }
       got.add(a[0] instanceof Integer ? "drink " + a[0] + " " + a[1] : a[0] instanceof String ? (String) a[0] : a[0] instanceof DayView.Habit ? ((DayView.Habit) a[0]).name + " " + a[1] : m.getName() + " " + ((DayView.Book) a[0]).title); return null; });
   }
 
@@ -205,12 +206,56 @@ public class BugunTest {
     for (int t = 0; t < 5; t++) { v.tab(t); for (int i = 0; i < v.pageCount(); i++) { snap(v, out, t + "-" + (i + 1)); v.turn(1); } }
     v.tab(3); v.open(l.get(0)); snap(v, out, "bulten"); String text = new Epub(new File(s.dir, "kitaplar/" + l.get(0).file)).text(); int keep = l.get(0).percent; v.read(l.get(0), text); snap(v, out, "oku");
     int[] q = MainActivity.sentences(text, new Locale("tr")).get(9); int w = text.indexOf(' ', q[0] + 12) + 1, e = text.indexOf(' ', w); v.speaking(true); v.mark(q[0], q[1], w, e < 0 || e > q[1] ? q[1] : e); snap(v, out, "sesli"); l.get(0).percent = keep;
-    for (DayView.Book k : l) if (k.shelf.equals("Okunuyor")) { v.tab(3); v.open(k); snap(v, out, "kitap"); break; }
+    for (DayView.Book k : l) if (k.shelf.equals("Okunuyor")) {
+      v.tab(3); v.open(k); snap(v, out, "kitap"); if (k.total == 0) continue; int[] was = {31, 0, 24, 40}; String[] on = {"2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"}; k.base = 60; int at = 60; for (int i = 0; i < 4; i++) { at += was[i]; k.set(on[i], at); } k.set("2027-01-01", 188); k.notes = 2; k.count(); snap(v, out, "kitap-ornek"); break;
+    }
+    File ink = new File(System.getProperty("not", "yok")); if (ink.exists()) { Note n = note(ink, System.getProperty("ad", "Kitap"), true, new ArrayList<>()); Bitmap sheet = canvasMap(); n.draw(new Canvas(sheet)); save(sheet, new File(out, "not.png")); }
     v.tab(3); v.receipt(true); snap(v, out, "fis");
     File slip = new File(System.getProperty("fis", "yok")); List<DayView.Entry> sample = new ArrayList<>();   // made-up lines, to see a full receipt
     if (slip.exists()) { for (String x : Files.readAllLines(slip.toPath())) { String[] p = x.split(" \\| "); if (p.length == 5) sample.add(new DayView.Entry(p[0], p[1], p[2], p[3], Integer.parseInt(p[4]))); } v.entries(sample); v.receipt(true); snap(v, out, "fis-ornek"); }
   }
   private static void snap(DayView v, File out, String name) throws IOException { Bitmap b = canvasMap(); v.draw(new Canvas(b)); save(b, new File(out, name + ".png")); }
+
+  @Test public void aBookKeepsADayByDayRecord() {
+    DayView.Book k = new DayView.Book("Okunuyor", "K", "Y", "", 0); k.total = 300; k.base = 50;
+    k.set("2027-01-04", 80); k.set("2027-01-06", 100); assertEquals(30, k.on("2027-01-04")); assertEquals(0, k.on("2027-01-05")); assertEquals(20, k.on("2027-01-06")); assertEquals(80, k.at("2027-01-05"));
+    k.set("2027-01-05", 120); assertEquals(40, k.on("2027-01-05")); assertEquals(120, k.at()); k.set("2027-01-05", 80); assertEquals(0, k.on("2027-01-05")); assertFalse(k.days.containsKey("2027-01-05"));
+    k.set("2027-01-07", 999); assertEquals(300, k.at()); k.count(); assertEquals(99, k.percent);   // the end is marked by the reader or the app, not by a rounding
+    DayView v = view(F); List<String> got = new ArrayList<>(); v.host = host(got); Calendar c = Calendar.getInstance(); c.set(2027, Calendar.JANUARY, 7); v.habits(new ArrayList<>(), c); k.days.clear(); v.tab(3); v.open(k); v.draw(canvas());
+    float cell = 736 / 7f; v.tap(44 + 4.5f * 736 / 5, 430 * 2, false); v.tap(44 + cell * 6.5f, 340 * 2, false); v.tap(44 + cell * 1.5f, 340 * 2, false); v.tap(44 + 3.5f * 736 / 5, 430 * 2, false); v.draw(canvas());   // +10 today; Sunday is still to come; Tuesday, +1
+    v.tap(400, (490 + 32) * 2, false); v.tap(400, (490 + 160) * 2, false);
+    assertEquals(Arrays.asList("at 2027-01-07 60", "at 2027-01-05 51", "note K", "finished K"), got); assertEquals(9, k.on("2027-01-07"));
+  }
+
+  @Test public void theShelfHoldsThisYearAndTheListsHoldTheRest() throws Exception {
+    File root = Files.createTempDirectory("s").toFile(); Store s = new Store(root); String y = String.valueOf(Calendar.getInstance().get(Calendar.YEAR)), t = DayView.key(Calendar.getInstance());
+    Store.write(new File(s.dir, "kitapraf.txt"), ("Okunuyor|A|Y||0|#000000|#ffffff|40|230||dakika|188|366\nOkundu|B|Y|2 Oca " + y + "|0|#000000|#ffffff|40|230|\nOkundu|C|Y|2 Oca 2020|0|#000000|#ffffff|40|230|\nTBR rafında|D|Y||0|#000000|#ffffff|40|230|\n").getBytes("UTF-8"));
+    Store.write(new File(s.dir, "medya.txt"), "Okuyacaklarım\tE\tYazar · Kulüp\t2027-03\t\nOkuyacaklarım\tA\tY\t\t\nİzleyeceklerim\tF\tNetflix\t2020-01-01\t\n".getBytes("UTF-8"));
+    assertEquals("Okunuyor A 51, Bu yıl okundu B 100, Okuyacaklarım E 0, İzleyeceklerim F 0, ", shelf(s)); DayView.Book e = s.books().get(2); assertEquals("Mart", e.date); assertEquals("Kulüp", e.more);
+    e.set(t, 20); s.days(e); s = new Store(root); assertEquals("Okunuyor A 51, Okunuyor E 0, Bu yıl okundu B 100, İzleyeceklerim F 0, ", shelf(s)); assertEquals(20, s.books().get(1).on(t)); assertTrue(s.lines("2026").contains("# ilerleme | " + t + " | 20 / 0 sayfa | E\n"));
+    s.percent(s.books().get(1), 100, t + " 10:00"); s.percent(s.books().get(s.books().size() - 1), 100, t + " 10:00");
+    assertEquals("Okunuyor A 51, Bu yıl okundu E 100, Bu yıl okundu B 100, Okuyacaklarım E 100, İzleyeceklerim F 100, ", shelf(s)); assertEquals(1, s.entries(s.books()).size()); assertEquals("E - Yazar", s.entries(s.books()).get(0).text);
+  }
+  private static String shelf(Store s) { StringBuilder o = new StringBuilder(); for (DayView.Book k : s.books()) o.append(k.shelf).append(' ').append(k.title).append(' ').append(k.percent).append(", "); return o.toString(); }
+
+  private static void pen(Note n, int tool, float... p) {
+    android.view.MotionEvent.PointerProperties q = new android.view.MotionEvent.PointerProperties(); q.toolType = tool; int last = p.length / 2 - 1;
+    for (int i = 0; i <= last; i++) { android.view.MotionEvent.PointerCoords c = new android.view.MotionEvent.PointerCoords(); c.x = p[2 * i]; c.y = p[2 * i + 1]; n.onTouchEvent(android.view.MotionEvent.obtain(0, i, i == 0 ? 0 : 2, 1, new android.view.MotionEvent.PointerProperties[] {q}, new android.view.MotionEvent.PointerCoords[] {c}, 0, 0, 1, 1, 0, 0, 0, 0)); if (i == last) n.onTouchEvent(android.view.MotionEvent.obtain(0, i, 1, 1, new android.view.MotionEvent.PointerProperties[] {q}, new android.view.MotionEvent.PointerCoords[] {c}, 0, 0, 1, 1, 0, 0, 0, 0)); }
+  }
+  private static Note note(File f, String title, boolean stylus, List<String> got) {
+    DayView.testFonts = new File("src/main/assets"); DayView.paper = 0xFFF4F3F1;
+    Note n = new Note(RuntimeEnvironment.getApplication(), title, f, stylus, new Note.Host() { public void pen() { got.add("pen"); } public void saved(String x) { got.add("saved"); } public void close() { got.add("close"); } });
+    n.measure(View.MeasureSpec.makeMeasureSpec(824, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1648, View.MeasureSpec.EXACTLY)); n.layout(0, 0, 824, 1648); return n;
+  }
+
+  @Test public void thePenWritesErasesAndTheHandRests() throws Exception {
+    File root = Files.createTempDirectory("n").toFile(), f = Note.file(root, "Şu Çılgın Kitap"); assertTrue(f.getName().startsWith("su-cilgin-kitap-")); List<String> got = new ArrayList<>(); Note n = note(f, "Şu Çılgın Kitap", false, got);
+    pen(n, 1, 100, 300, 200, 300); assertEquals(1, n.strokes());                                          // a finger, before any pen was seen
+    pen(n, 2, 100, 500, 300, 500, 300, 700); pen(n, 1, 100, 900, 400, 900); assertEquals(2, n.strokes());   // the pen; then the hand
+    pen(n, 4, 200, 480, 200, 520); assertEquals(1, n.strokes()); pen(n, 2, 510, 1590); assertEquals(0, n.strokes());   // the pen's eraser, then undo
+    pen(n, 2, 100, 500, 300, 500); n.turn(1); n.turn(1); assertEquals(2, n.pageCount()); pen(n, 2, 50, 50);
+    assertEquals(Arrays.asList("pen", "saved", "close"), got); assertEquals(1, Note.count(f)); assertEquals(1, note(f, "x", true, got).strokes());
+  }
 
   @Test public void emojiNeverReachThePage() { assertEquals("Maaş · ₺ 5", DayView.clean("\uD83D\uDCB5 Maaş · ₺ 5")); }
 
