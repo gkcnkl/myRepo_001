@@ -44,11 +44,13 @@ final class DayView extends View {
   }
   private static final class Link { final String name, sub, url, icon; Link(String n, String s, String u, String i) { name = n; sub = s; url = u; icon = i; } }
 
+  /** A book in its place on the shelf: 'u' upright, 'p' lying in a pile, 'f' with its cover to the front. Measured from the left edge and up from the board. */
+  private static final class Part { final Book k; final char way; final float x, up, w, h; Part(Book k, char way, float x, float up, float w, float h) { this.k = k; this.way = way; this.x = x; this.up = up; this.w = w; this.h = h; } }
   private static final class Item {          // one block that never splits across pages
     Briefing.Section s; Briefing.Row r; int kind; float h; StaticLayout text;
-    String head, show; Book book; List<Book> row; Link a, b; Habit habit; Briefing.Measure debt;
+    String head, show; Book book; List<Book> row; List<Part> parts; Link a, b; Habit habit; Briefing.Measure debt;
   }
-  private static final int HEAD = 0, ROW = 1, NUMBERS = 2, BARS = 3, EPISODE = 4, SHELF = 5, LINKS = 6, NOTE = 8, WEEK = 9, HABIT = 10, BREAK = 11, DRINKS = 12, DEBT = 13, MEDIA = 14;
+  private static final int HEAD = 0, ROW = 1, NUMBERS = 2, BARS = 3, EPISODE = 4, SHELF = 5, LINKS = 6, NOTE = 8, WEEK = 9, HABIT = 10, BREAK = 11, DRINKS = 12, DEBT = 13, MEDIA = 14, BOOKS = 15, PLACE = 16;
   static final String[] DRINK = {"Filtre kahve", "Sütlü filtre kahve", "Kapuçino", "Latte", "Matcha latte"}; static final int[] CAFFEINE = {140, 120, 70, 70, 70};
   final int[] drunk = new int[DRINK.length];    // today's cups, by kind
   private static boolean apart(Briefing.Measure x) { return x.label.equals("Kafein") || x.label.equals("Borç"); }   // drawn on their own
@@ -212,24 +214,48 @@ final class DayView extends View {
   private void bookFlow(List<Item> flow) {
     Map<String, List<Book>> shelves = new LinkedHashMap<>();
     for (Book k : books) if (!k.listed()) shelves.computeIfAbsent(k.shelf, x -> new ArrayList<>()).add(k);
-    if (shelves.containsKey("Okunuyor") || shelves.containsKey(DONE)) { List<Book> l = shelves.remove(DONE); shelves.put(DONE, l == null ? new ArrayList<>() : l); }   // this year's shelf stands there from the first day
-    float room = getWidth() - 2 * m(); boolean letters = false;
+    List<Book> reading = shelves.remove("Okunuyor"), done = shelves.remove(DONE);
+    if (reading != null || done != null) {                   // the books come first, newsletters start on their own page
+      if (reading != null) { head(flow, "Okunuyor", reading.size()); stand(flow, reading, new int[][] {{'f', 1}, {'p', 2}, {'u', 2}}); for (Book k : reading) add(flow, null, null, PLACE, 50 * d).book = k; }
+      head(flow, DONE, done == null ? 0 : done.size());
+      if (done != null) stand(flow, done, new int[][] {{'u', 3}, {'f', 1}, {'u', 2}, {'p', 4}, {'u', 4}, {'f', 1}});
+      else { add(flow, null, null, BOOKS, 84 * d).parts = new ArrayList<>(); add(flow, null, null, NOTE, 40 * d).show = "Bu yıl bitirdiğin ilk kitap buraya dizilecek."; }
+      if (!shelves.isEmpty()) add(flow, null, null, BREAK, 0);
+    }
+    float room = getWidth() - 2 * m();
     for (Map.Entry<String, List<Book>> e : shelves.entrySet()) {
-      boolean l = !e.getValue().isEmpty() && e.getValue().get(0).letter();
-      if (letters && !l) add(flow, null, null, BREAK, 0);   // books start on their own page
-      letters = l;
-      Item h = add(flow, null, null, HEAD, 36 * d); h.head = e.getKey(); h.show = String.valueOf(e.getValue().size());
-      if (e.getValue().isEmpty()) add(flow, null, null, NOTE, 40 * d).show = "Bu yıl bitirdiğin ilk kitap buraya dizilecek.";
+      boolean l = e.getValue().get(0).letter(); head(flow, e.getKey(), e.getValue().size());
       List<Book> row = null; float used = 0;
       for (Book k : e.getValue()) {
         float w = width(k) + gap(k);
-        if (row == null || used + w > room + gap(k) || k.shelf.equals("Okunuyor")) { row = new ArrayList<>(); used = 0; add(flow, null, null, SHELF, k.shelf.equals("Bültenler") ? 236 * d : l ? 176 * d : k.shelf.equals("Okunuyor") ? 150 * d : 130 * d).row = row; }
+        if (row == null || used + w > room + gap(k)) { row = new ArrayList<>(); used = 0; add(flow, null, null, SHELF, k.shelf.equals("Bültenler") ? 236 * d : l ? 176 * d : 130 * d).row = row; }
         row.add(k); used += w;
       }
     }
   }
-  private float width(Book k) { return (k.shelf.equals("Bültenler") ? 38 : k.shelf.equals("Alan taramaları") ? 62 : k.shelf.equals("Okunuyor") ? 84 : k.w * .6f) * d; }
-  private float gap(Book k) { return (k.shelf.equals("Bültenler") ? 9 : k.letter() ? 10 : k.shelf.equals("Okunuyor") ? 14 : 1.5f) * d; }
+  private float width(Book k) { return (k.shelf.equals("Bültenler") ? 38 : k.shelf.equals("Alan taramaları") ? 62 : k.w * .6f) * d; }
+  private float gap(Book k) { return (k.shelf.equals("Bültenler") ? 9 : k.letter() ? 10 : 1.5f) * d; }
+  private void head(List<Item> flow, String name, int n) { Item h = add(flow, null, null, HEAD, 36 * d); h.head = name; h.show = String.valueOf(n); }
+
+  /** Books stand, lie and face the front in turn, as on the library page. */
+  private void stand(List<Item> flow, List<Book> l, int[][] rhythm) {
+    float room = getWidth() - 2 * m(), x = 0, wide = 8 * d; List<Part> row = null; char last = 'u'; boolean few = rhythm[0][0] == 'f';
+    for (int i = 0, r = 0; i < l.size(); r++) {
+      char way = (char) rhythm[r % rhythm.length][0]; int n = Math.min(rhythm[r % rhythm.length][1], l.size() - i);
+      if (way == 'f' && l.get(i).cover.isEmpty() || way == 'p' && n < 3 && !few) way = 'u';
+      for (int j = 0; j < (way == 'u' ? n : 1); j++) {
+        Book k = l.get(i + j); float h = Math.max(200, Math.min(256, k.h)) * .56f * d, w = way == 'u' ? Math.max(24, k.w * .7f) * d : way == 'f' ? h * .62f : 128 * d;
+        float from = row == null || x == 0 ? 0 : x + (way == 'u' && last == 'u' ? 1.5f * d : wide);
+        if (way == 'p' && few) w = Math.max(w, Math.min(room - from, 236 * d));
+        if (way == 'p' && from + w > room && room - from >= 92 * d) w = room - from;
+        if (row == null || from + w > room) { row = new ArrayList<>(); add(flow, null, null, BOOKS, 160 * d).parts = row; from = 0; }
+        if (way == 'u') row.add(new Part(k, way, from, 0, w, h)); else if (way == 'f') row.add(new Part(k, way, from, 0, w, h * .93f));
+        else { float up = 0; for (int q = n - 1; q >= 0; q--) { Book b = l.get(i + q); float t = Math.max(24, Math.min(31, b.w * .6f)) * d, bw = w * (86 + hash(b.title) % 15) / 100; row.add(new Part(b, way, from, up, bw, t)); up += t; } }
+        x = from + w; last = way;
+      }
+      i += n;
+    }
+  }
 
   private void linkFlow(List<Item> flow) {
     String group = null; Item open = null;
@@ -272,7 +298,7 @@ final class DayView extends View {
       if (it.kind == BREAK) { if (!cur.isEmpty()) pages.add(cur); cur = new ArrayList<>(); y = 0; continue; }
       float need = it.h;
       if (it.kind == HEAD) {                 // start a section here only if all of it or its first three blocks fit
-        for (int k = i + 1, n = 0; k < flow.size() && flow.get(k).kind != HEAD && flow.get(k).kind != DRINKS && n < 3; k++, n++) need += flow.get(k).h;
+        for (int k = i + 1, n = 0; k < flow.size() && flow.get(k).kind != HEAD && flow.get(k).kind != DRINKS && n < 3; k++, n++) { need += flow.get(k).h; if (flow.get(k).kind == BOOKS && !flow.get(k).parts.isEmpty()) break; }   // one full shelf is enough
       }
       if (!cur.isEmpty() && y + need > room) {
         pages.add(cur); cur = new ArrayList<>(); y = 0;
@@ -357,6 +383,8 @@ final class DayView extends View {
       else if (it.kind == HABIT) habit(c, it, y);
       else if (it.kind == EPISODE) episode(c, it, y);
       else if (it.kind == SHELF) shelf(c, it, y);
+      else if (it.kind == BOOKS) books(c, it, y);
+      else if (it.kind == PLACE) place(c, it, y);
       else if (it.kind == LINKS) links(c, it, y);
       else if (it.kind == BARS) bars(c, it.s, y);
       else numbers(c, it.s, y);
@@ -460,23 +488,52 @@ final class DayView extends View {
   private void shelf(Canvas c, Item it, float y) {
     boolean letters = it.row.get(0).letter(); float base = y + it.h - (letters ? 27 : 9) * d, x = m();
     for (Book k : it.row) {
-      float w = width(k), h = k.shelf.equals("Okunuyor") ? 128 * d : k.shelf.equals("Bültenler") ? 190 * d : letters ? 140 * d : Math.min(118 * d, k.h * .46f * d);
+      float w = width(k), h = k.shelf.equals("Bültenler") ? 190 * d : letters ? 140 * d : Math.min(118 * d, k.h * .46f * d);
       RectF box = new RectF(x, base - h, x + w, base);
-      if (k.shelf.equals("Bültenler")) file(c, k, box); else if (letters) binder(c, k, box); else if (k.shelf.equals("Okunuyor")) cover(c, k, box); else spine(c, k, box);
+      if (k.shelf.equals("Bültenler")) file(c, k, box); else if (letters) binder(c, k, box); else spine(c, k, box);
       if (letters) {
         String t = k.percent >= 100 ? "bitti" : k.percent > 0 ? "%" + k.percent : "yeni"; TextPaint p = small(); p.setTextSize(12.5f * d); if (k.percent == 0) p.setColor(MUTED);
         c.drawText(t, box.centerX() - p.measureText(t) / 2, base + 21 * d, p);
-      } else if (k.shelf.equals("Okunuyor") && it.row.size() == 1) {
-        float l = x + w + 16 * d, room = getWidth() - m() - l; StaticLayout t = lines(k.title, new TextPaint(serifAt(22)), room, 3);
-        float top = base - 122 * d; c.save(); c.translate(l, top); t.draw(c); c.restore(); top += t.getHeight();
-        TextPaint p = small(); p.setColor(MUTED); c.drawText(fit(k.from, p, room), l, top + 18 * d, p);
-        if (k.total > 0) { bar(c, k, l, base - 31 * d, room); p.setColor(INK); c.drawText(k.place(), l, base - 9 * d, p); right(c, "%" + k.percent, l + room, base - 9 * d, p); }
-        else { p.setColor(INK); c.drawText(k.at() > 0 ? k.place() : "Kaldığın yeri yaz  ›", l, base - 9 * d, p); }
       }
-      hitBoxes.add(new RectF(x - gap(k) / 2, box.top, k.shelf.equals("Okunuyor") ? getWidth() : x + w + gap(k) / 2, base + 18 * d)); Item own = new Item(); own.kind = SHELF; own.book = k; hitItems.add(own);
+      hitBoxes.add(new RectF(x - gap(k) / 2, box.top, x + w + gap(k) / 2, base + 18 * d)); Item own = new Item(); own.kind = SHELF; own.book = k; hitItems.add(own);
       x += w + gap(k);
     }
+    board(c, base);
+  }
+  private void board(Canvas c, float base) {
     fill.setColor(SAND); RectF board = new RectF(m() - 6 * d, base, getWidth() - m() + 6 * d, base + 6 * d); c.drawRect(board, fill); c.drawRect(board, line);
+  }
+
+  private void books(Canvas c, Item it, float y) {
+    float base = y + it.h - 9 * d, end = 0, top = 0; boolean pile = false;
+    for (Part q : it.parts) {
+      RectF o = new RectF(m() + q.x, base - q.up - q.h, m() + q.x + q.w, base - q.up);
+      if (q.way == 'f') cover(c, q.k, o); else if (q.way == 'u') spine(c, q.k, o); else flat(c, q.k, o);
+      hitBoxes.add(new RectF(o)); Item own = new Item(); own.kind = SHELF; own.book = q.k; hitItems.add(own);
+      end = Math.max(end, q.x + q.w); pile = q.way == 'p'; top = pile ? q.up + q.h : 0;
+    }
+    float u = 2.3f * d;                                      // a cup on a low pile, or on the board where the row ends early
+    if (pile && top < 80 * d) Icons.draw(c, "fincan", m() + end - 84 * d, base - top - 19.5f * u, u, 1.3f * d, INK, TINT, paper);
+    else if (getWidth() - 2 * m() - end > 70 * d) Icons.draw(c, "fincan", m() + end + 6 * d, base - 19.5f * u, u, 1.3f * d, INK, TINT, paper);
+    board(c, base);
+  }
+  /** Where the reader is in one book: its name, the place, and the bar. */
+  private void place(Canvas c, Item it, float y) {
+    Book k = it.book; float m = m(), r = getWidth() - m, t = y + 24 * d; TextPaint p = small(); p.setColor(INK); String at = k.total > 0 ? k.place() + "  ·  %" + k.percent : k.at() > 0 ? k.place() : "Kaldığın yeri yaz  ›";
+    right(c, at, r, t, p); serifAt(17); c.drawText(fit(k.title, serif, r - m - p.measureText(at) - 14 * d), m, t, serif);
+    bar(c, k, m, y + 34 * d, r - m);
+    hitBoxes.add(new RectF(0, y, getWidth(), y + it.h)); Item own = new Item(); own.kind = SHELF; own.book = k; hitItems.add(own);
+  }
+  private void flat(Canvas c, Book k, RectF o) {
+    fill.setColor(tone(k)); c.drawRect(o, fill); fill.setColor(k.ink);
+    c.drawRect(o.left + 6 * d, o.top, o.left + 7.3f * d, o.bottom, fill); c.drawRect(o.right - 7.3f * d, o.top, o.right - 6 * d, o.bottom, fill); c.drawRect(o, line);
+    TextPaint p = new TextPaint(bold); p.setTextSize(11.5f * d); p.setColor(k.ink); c.drawText(fit(k.title, p, o.width() - 24 * d), o.left + 12 * d, o.centerY() + 4 * d, p);
+  }
+  /** A book from the lists has no spine colour of its own; it takes the one its cover has on average. */
+  private int tone(Book k) {
+    Bitmap b = k.color != SAND || k.cover.isEmpty() ? null : art.cover(k.cover); if (b == null) return k.color;
+    long R = 0, G = 0, B = 0; for (int i = 0; i < 64; i++) { int q = b.getPixel((i % 8 * 2 + 1) * b.getWidth() / 16, (i / 8 * 2 + 1) * b.getHeight() / 16); R += Color.red(q); G += Color.green(q); B += Color.blue(q); }
+    k.color = Color.rgb((int) R / 64, (int) G / 64, (int) B / 64); k.ink = .299 * R + .587 * G + .114 * B > 64 * 140 ? INK : 0xFFFBF6EE; return k.color;
   }
 
   private StaticLayout lines(String t, TextPaint p, float w, int max) {
@@ -526,7 +583,7 @@ final class DayView extends View {
   }
 
   private void spine(Canvas c, Book k, RectF o) {
-    fill.setColor(k.color); c.drawRect(o, fill);
+    fill.setColor(tone(k)); c.drawRect(o, fill);
     fill.setColor(k.ink); c.drawRect(o.left, o.top + 6 * d, o.right, o.top + 7.3f * d, fill); c.drawRect(o.left, o.bottom - 7.3f * d, o.right, o.bottom - 6 * d, fill);
     c.drawRect(o, line);
     TextPaint p = new TextPaint(bold); p.setTextSize(11.5f * d); p.setColor(k.ink); String t = fit(k.title, p, o.height() - 24 * d);
