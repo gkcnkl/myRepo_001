@@ -219,7 +219,7 @@ final class DayView extends View {
       if (reading != null) { head(flow, "Okunuyor", reading.size()); stand(flow, reading, new int[][] {{'f', 1}, {'p', 2}, {'u', 2}}); for (Book k : reading) add(flow, null, null, PLACE, 50 * d).book = k; }
       head(flow, DONE, done == null ? 0 : done.size());
       if (done != null) stand(flow, done, new int[][] {{'u', 3}, {'f', 1}, {'u', 2}, {'p', 4}, {'u', 4}, {'f', 1}});
-      else { add(flow, null, null, BOOKS, 104 * d).parts = new ArrayList<>(); add(flow, null, null, NOTE, 40 * d).show = "Bu yıl bitirdiğin ilk kitap buraya dizilecek."; }
+      else { add(flow, null, null, BOOKS, 122 * d).parts = new ArrayList<>(); add(flow, null, null, NOTE, 40 * d).show = "Bu yıl bitirdiğin ilk kitap buraya dizilecek."; }
       if (!shelves.isEmpty()) add(flow, null, null, BREAK, 0);
     }
     float room = getWidth() - 2 * m();
@@ -524,9 +524,8 @@ final class DayView extends View {
       hitBoxes.add(new RectF(o)); Item own = new Item(); own.kind = SHELF; own.book = q.k; hitItems.add(own);
       end = Math.max(end, q.x + q.w); pile = q.way == 'p'; top = pile ? q.up + q.h : 0;
     }
-    float u = 2.3f * d;                                      // a cup on a low pile, or on the board where the row ends early
-    if (pile && top < 80 * d) Icons.draw(c, "fincan", m() + end - 84 * d, base - top - 19.5f * u, u, 1.3f * d, INK, TINT, paper);
-    else if (getWidth() - 2 * m() - end > 70 * d) Icons.draw(c, "fincan", m() + end + 6 * d, base - 19.5f * u, u, 1.3f * d, INK, TINT, paper);
+    if (pile && top < 80 * d) Icons.draw(c, "gozluk", m() + end - 92 * d, base - top - 27 * d, d, 1.3f * d, INK, TINT, paper);   // reading glasses on a low pile
+    else if (getWidth() - 2 * m() - end > 74 * d) Icons.draw(c, "lamba", m() + end + 6 * d, base - 84 * d, d, 1.3f * d, INK, TINT, paper);   // a reading lamp where the row ends early
     board(c, base); lights(c, y + 5 * d);
   }
   /** Where the reader is in one book: its name, the place, and the bar. */
