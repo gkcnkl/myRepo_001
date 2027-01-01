@@ -36,6 +36,7 @@ struct SyncOutcome {
   int booksAdded = 0;     // downloaded from the repository's kitaplar/
   int booksRemoved = 0;   // gone from the repository, removed here
   int booksFailed = 0;
+  char newVersion[16] = "";  // a firmware update was written; it starts at the restart
   char message[64] = "";  // short Turkish status for the screen
 };
 
@@ -44,4 +45,7 @@ struct SyncOutcome {
 // into /kitaplar and each book's reading state goes up in cihaz.txt.
 // `setClock` writes the RTC. Leaves Wi-Fi off. Blocks for a few seconds
 // (longer while books download).
-SyncOutcome runSync(const SyncSettings& s, TaskList& tasks, const Library* lib, bool (*setClock)(const LocalTime&));
+// A firmware update approved on the transfer page (yazilim/x3-kur.txt) is
+// written to the free slot when `powerOk`; the caller restarts afterwards.
+SyncOutcome runSync(const SyncSettings& s, TaskList& tasks, const Library* lib, bool (*setClock)(const LocalTime&),
+                    bool powerOk);

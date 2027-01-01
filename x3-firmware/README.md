@@ -155,18 +155,43 @@ biçim anlaşılmamıştır (`2026-11-10 15:30` biçimi de kabul edilir).
 
 **Güncelleme** (cihazda zaten bu yazılım varsa): yalnız uygulamayı yazar;
 eşitleme ayarları, Wi-Fi şifreleri ve okuma ayarları (NVS, 0x9000) korunur.
-`release/x3-bugun-v0.28.0-guncelleme.bin` dosyasını esptool klasörüne kopyala:
+`release/x3-bugun-v0.29.0-guncelleme.bin` dosyasını esptool klasörüne kopyala:
 
 ```
-.\esptool --port COM14 --baud 921600 write-flash 0x10000 x3-bugun-v0.28.0-guncelleme.bin
+.\esptool --port COM14 --baud 921600 write-flash 0x10000 x3-bugun-v0.29.0-guncelleme.bin
 ```
 
 **İlk kurulum** (orijinal yazılımdan geçerken): tek parça imaj 0x0'dan yazılır
 ve NVS'yi de siler, ayarlar yeniden girilir.
 
 ```
-.\esptool --port COM14 --baud 921600 write-flash 0 x3-bugun-v0.28.0-ilk-kurulum.bin
+.\esptool --port COM14 --baud 921600 write-flash 0 x3-bugun-v0.29.0-ilk-kurulum.bin
 ```
+
+## Kablosuz güncelleme
+
+0.29.0 bir kez USB ile yüklendikten sonra yeni sürümler kablosuz da kurulur:
+
+- **Her yerden:** özel eşitleme deposunda `yazilim/x3.txt` ("sürüm bayt sha256")
+  ve `yazilim/x3.bin` durur. Aktarım sayfasının ev dışından açılan hâlinde
+  (`web/aktarim.html`) "X3'e yükle" denince onay `yazilim/x3-kur.txt` olarak
+  yazılır; cihaz sonraki eşitlemenin sonunda dosyayı indirir, sha256'sını
+  denetler ve yeni sürümle açılır. Onaysız hiçbir şey kurulmaz.
+- **Cihazın kendi sayfasından:** "Yazılım" bölümünde `...-guncelleme.bin` seçilir.
+
+İkisinde de pil en az %30 olmalı ya da cihaz şarjda durmalı. Dosya boştaki
+bölüme yazılır, denetimi geçmezse eski sürüm çalışmaya devam eder.
+
+Kablosuz güncellemeden sonra USB ile yüklenecekse, hangi bölümün açılacağını
+tutan alan da silinmeli, yoksa cihaz eski bölümden açılabilir:
+
+```
+.\esptool --port COM14 erase-region 0xe000 0x2000
+```
+
+`web/aktarim.html`, cihazın sayfasından (`src/webpage.h`) üretilir:
+`python3 tools/uzak/build.py`. Erişim anahtarı sayfada değil, kullanıldığı
+tarayıcıda durur; sayfa yalnız api.github.com ile konuşabilir.
 
 ## Fabrika firmware'ine dönüş
 

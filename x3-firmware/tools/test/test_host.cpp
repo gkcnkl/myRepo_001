@@ -802,6 +802,22 @@ static void testBookSync() {
   delete lib;
 }
 
+static void testFirmwareRelease() {
+  const char* sum = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+  char line[120];
+  snprintf(line, sizeof line, "0.30.1 1972624 %s\n", sum);
+  Release r;
+  CHECK(parseRelease(line, r) && strcmp(r.version, "0.30.1") == 0 && r.size == 1972624 && strcmp(r.sha256, sum) == 0);
+  CHECK(!parseRelease("0.30.1 1972624 abc", r) && !parseRelease("", r) && !parseRelease("yok", r));
+  CHECK(compareVersions("0.9.1", "0.10.0") < 0 && compareVersions("0.29.0", "0.29.0") == 0);
+  CHECK(compareVersions("0.29", "0.29.0") == 0 && compareVersions("1.0", "0.99.9") > 0);
+  MarkerScan m;  // split across pieces, after a false start
+  m.feed(reinterpret_cast<const uint8_t*>("..x3-bux3-bug"), 13, "x3-bugun-surum");
+  CHECK(!m.found);
+  m.feed(reinterpret_cast<const uint8_t*>("un-surum 1"), 10, "x3-bugun-surum");
+  CHECK(m.found);
+}
+
 static void testEmptyList() {
   App a;
   CHECK(!a.onButton(Button::Confirm, 0).save);
@@ -944,6 +960,7 @@ int main() {
   testFocusFlow();
   testFocusCancel();
   testIdleSleep();
+  testFirmwareRelease();
   testEmptyList();
   testWifiFlow();
   testSyncLogic();

@@ -45,6 +45,26 @@ size_t buildDeviceStateFile(const TaskList& tasks, const Library* lib, const cha
 // returns its index, or -1 when none of them is in the scan.
 int pickNetwork(const char* const saved[2], const char* const seen[], const int rssi[], int seenCount);
 
+// --- Firmware updates ----------------------------------------------------------
+
+// One line in the repository's yazilim/: "<version> <bytes> <sha-256>".
+struct Release {
+  char version[16] = "";
+  uint32_t size = 0;
+  char sha256[65] = "";
+};
+bool parseRelease(const char* text, Release& out);
+// <0, 0, >0 like strcmp, number by number ("0.9.1" < "0.10.0").
+int compareVersions(const char* a, const char* b);
+
+// Looks for a short text in a file that comes in pieces. The text's first
+// character must not come again in it.
+struct MarkerScan {
+  bool found = false;
+  size_t at = 0;
+  void feed(const uint8_t* data, size_t len, const char* text);
+};
+
 // --- Books from the repository's kitaplar/ folder ------------------------------
 
 struct RemoteBook {

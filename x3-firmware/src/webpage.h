@@ -6,13 +6,13 @@
 
 static const char kTransferPage[] = R"HTML(<!doctype html>
 <html lang="tr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>X3 Brifing</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f3f1">
+<title>X3 Aktarım</title>
 <style>
-/* "Sabah Brifingi" design system (tokens, Masthead, SectionHeading, RowList,
-   StatusLabel, EmptyState, FooterBar): one column up to 740px, hairlines, a
-   serif masthead, one lilac accent that always means a state. Its fonts are
-   served by the device. */
+/* "Sabah Brifingi" design system as the Dashboard wears it: one column up to
+   740px, hairlines, a serif masthead, no boxes (a button is underlined text, a
+   field has only its lower line), settings closed until asked for. */
 @font-face{font-family:'Playfair Display';font-weight:500;font-display:swap;src:url(/f/p500.woff2) format('woff2')}
 @font-face{font-family:'Inter';font-weight:400;font-display:swap;src:url(/f/i400.woff2) format('woff2')}
 @font-face{font-family:'Inter';font-weight:500;font-display:swap;src:url(/f/i500.woff2) format('woff2')}
@@ -23,16 +23,17 @@ static const char kTransferPage[] = R"HTML(<!doctype html>
 html,body{margin:0}
 body{background:var(--bg);color:var(--body);font-family:var(--text);font-size:15px;font-weight:400;line-height:1.55;-webkit-font-smoothing:antialiased;padding-bottom:72px;overflow-x:hidden}
 .wrap{max-width:740px;margin:0 auto;padding:30px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
-.eyebrow{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);font-weight:500;line-height:1.3}
-h1{font-family:var(--display);font-weight:500;color:var(--ink);font-size:clamp(34px,9vw,50px);line-height:1.04;margin:8px 0 0;letter-spacing:-.01em}
+h1{font-family:var(--display);font-weight:500;color:var(--ink);font-size:clamp(34px,9vw,50px);line-height:1.04;margin:0;letter-spacing:-.01em}
 .rule{height:2px;background:var(--ink);margin:14px 0 0}
 .dateline{display:flex;gap:6px 16px;flex-wrap:wrap;align-items:baseline;padding:11px 0 0;font-size:11px;letter-spacing:.09em;font-weight:500;color:var(--muted);line-height:1.4;font-variant-numeric:tabular-nums}
 .dateline .d{color:var(--ink)}
 .fixed{margin:10px 0 0;font-size:13.5px;line-height:1.55;color:var(--body)}
 .sec{margin-top:38px}
-h2{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink);font-weight:600;margin:0;line-height:1.3}
-.hr{height:1px;background:var(--ink);margin-top:7px}
-.subhead{font-size:9.5px;letter-spacing:.17em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-top:20px;line-height:1.3}
+h2{display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);font-weight:600;margin:0;line-height:1.3}
+h2 svg,summary svg{flex:none;width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+h2 .t,summary .t{fill:#d5c9ec}
+.hr{height:1px;background:var(--ink);margin-top:8px}
+.subhead{font-size:13px;color:var(--ink);font-weight:500;margin-top:20px;line-height:1.3}
 .empty{font-size:13.5px;color:var(--body);padding:14px 0;border-bottom:1px solid var(--line)}
 .kaynak{font-size:11px;color:var(--muted);margin-top:10px;line-height:1.55}
 code{font:inherit;color:var(--ink)}
@@ -45,26 +46,49 @@ code{font:inherit;color:var(--ink)}
 .state{font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;color:var(--lila);line-height:1.3}
 .state.late{color:var(--mor)}
 .rt .state{margin-left:8px;white-space:nowrap;display:inline-block}
-/* Fields follow NoteField's frame (bg, 1px line, square; focus turns the border ink) in the text face. */
-.fld{display:block;margin-top:14px}
-.fld span{display:block;font-size:9.5px;letter-spacing:.17em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:7px;line-height:1.3}
-.fld input,.fld select,textarea{width:100%;font:15px/1.4 var(--text);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:0;padding:11px 13px;min-height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+/* A field is a line to write on. */
+.fld{display:block;margin-top:16px}
+.fld span{display:block;font-size:13px;color:var(--ink);font-weight:500;line-height:1.3}
+.fld input,.fld select,textarea{width:100%;font:16px/1.4 var(--text);color:var(--ink);background-color:var(--bg);border:0;border-bottom:1px solid var(--muted);border-radius:0;padding:10px 0;min-height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .fld input::placeholder{color:var(--muted)}
-.fld input:focus,.fld select:focus,textarea:focus{outline:none;border-color:var(--ink)}
-textarea{min-height:320px;margin-top:14px;font:13.5px/1.6 var(--text);resize:vertical}
-/* Actions: the system has no buttons; the few this device page needs are
-   quiet uppercase labels on a 1px ink frame, 44px tall. */
-.acts{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px;align-items:center}
-button,label.file{font:600 10.5px/1.3 var(--text);letter-spacing:.14em;text-transform:uppercase;color:var(--ink);background:transparent;border:1px solid var(--ink);border-radius:0;padding:0 16px;min-height:44px;display:inline-flex;align-items:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-button:focus-visible,label.file:focus-within{outline:2px solid var(--lila);outline-offset:2px}
-.row button{min-height:36px;padding:0 12px;border-color:var(--muted);color:var(--muted)}
-input[type=file]{display:none}
-.opt{font-size:13.5px;color:var(--body);display:inline-flex;gap:8px;align-items:center;min-height:44px}
-.opt input{width:18px;height:18px;margin:0;accent-color:var(--lila)}
-progress{width:100%;height:4px;margin-top:12px;accent-color:var(--lila)}
-details{margin-top:14px}
-summary{cursor:pointer;font-size:9.5px;letter-spacing:.17em;text-transform:uppercase;color:var(--muted);font-weight:600;min-height:44px;display:flex;align-items:center}
-summary:focus-visible{outline:2px solid var(--lila);outline-offset:2px}
+.fld input:focus,.fld select:focus,textarea:focus{outline:none;border-bottom:2px solid var(--lila)}
+textarea{min-height:320px;margin-top:6px;font:16px/1.6 var(--text);resize:vertical}
+.acts{display:flex;gap:6px 22px;flex-wrap:wrap;margin-top:12px;align-items:center}
+button,label.file{font:600 14px/1.3 var(--text);color:var(--ink);background:none;border:0;border-radius:0;padding:0 2px;min-height:44px;display:inline-flex;align-items:center;cursor:pointer;text-decoration:underline;text-decoration-color:var(--lila);text-decoration-thickness:1px;text-underline-offset:6px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.pri{color:var(--mor)!important;text-decoration-thickness:2px!important}
+button:focus-visible,label.file:focus-within,summary:focus-visible{outline:2px solid var(--lila);outline-offset:2px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.opt{font-size:14px;color:var(--body);display:inline-flex;gap:8px;align-items:center;min-height:44px}
+.opt input{width:20px;height:20px;margin:0;accent-color:var(--lila)}
+progress{appearance:none;-webkit-appearance:none;width:100%;height:6px;margin-top:12px;border:0;background:var(--line)}
+progress::-webkit-progress-bar{background:var(--line)}
+progress::-webkit-progress-value{background:var(--lila)}
+progress::-moz-progress-bar{background:var(--lila)}
+/* What is not needed every day stays closed. */
+details.sec{border-bottom:1px solid var(--line);margin-top:0;padding:6px 0}
+.sec+details.sec{margin-top:38px;border-top:1px solid var(--ink)}
+summary{cursor:pointer;list-style:none;min-height:48px;display:flex;align-items:center;gap:10px;color:var(--ink);font:500 18px/1.3 var(--display)}
+summary::-webkit-details-marker{display:none}
+summary i{margin-left:auto;font:400 13px/1.3 var(--text);color:var(--muted);text-align:right}
+summary:after{content:'';flex:none;width:7px;height:7px;border:solid var(--ink);border-width:0 1.3px 1.3px 0;transform:rotate(45deg);margin:0 4px 4px 2px}
+details[open]>summary:after{transform:rotate(-135deg);margin-bottom:-4px}
+details.in summary{font:600 14px/1.3 var(--text)}
+details .kaynak{margin-bottom:14px}
+/* The shelf: books stand and lie in turn under a string of lights. */
+.shelf{position:relative;display:flex;align-items:flex-end;gap:2px;height:188px;padding:0 6px;border-bottom:1.3px solid var(--ink);margin-bottom:8px}
+.shelf:after{content:'';position:absolute;left:0;right:0;bottom:-8px;height:6px;background:var(--sand);border:1.3px solid var(--ink)}
+.shelf .lit{position:absolute;left:0;top:4px;fill:none;stroke:var(--ink);stroke-width:1.3}
+.shelf .lamp{margin-left:10px;fill:none;stroke:var(--ink);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+.shelf button{min-height:0;padding:0;text-decoration:none;border:1.3px solid var(--ink);font-size:12px;display:block;position:relative;overflow:hidden;text-align:left}
+.shelf .up{flex:none}
+.shelf .up span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-90deg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.pile{flex:none;display:flex;flex-direction:column;margin:0 6px}
+.pile button{height:30px;padding:0 10px;white-space:nowrap;text-overflow:ellipsis;margin-top:-1.3px}
+.shelf [aria-pressed=true]{outline:3px solid var(--lila);outline-offset:1px;z-index:1;overflow:visible}
+.pick{display:flex;gap:16px;align-items:center;padding:16px 0 10px;border-bottom:1px solid var(--line)}
+.pick .rt{font:500 19px/1.3 var(--display)}
+.pb{height:6px;background:var(--line);margin-top:8px}.pb i{display:block;height:6px;background:var(--lila)}
+body.drop .shelf{border-bottom-color:var(--lila)}body.drop #drop{color:var(--mor);font-weight:600}
 [hidden]{display:none!important}
 /* The briefing as the X3 shows it, in this system's type: its own masthead,
    section headings, rows with a state mark, measures with a hairline bar. */
@@ -73,92 +97,91 @@ summary:focus-visible{outline:2px solid var(--lila);outline-offset:2px}
 .bm .rule{margin-top:10px}
 .bsec{margin-top:26px}
 .bsec .hr{background:var(--line)}
-.mk{flex:none;width:18px;height:18px;border:1.5px solid var(--ink);border-radius:50%;margin-top:2px}
-.mk.s{background:linear-gradient(90deg,var(--ink) 50%,transparent 50%)}
-.mk.x{background:var(--ink)}
-.mk.c{border-color:var(--muted);background:linear-gradient(135deg,transparent 46%,var(--muted) 46%,var(--muted) 54%,transparent 54%)}
+.mk{flex:none;width:18px;height:18px;border:1.5px solid var(--ink);border-radius:50%;margin-top:2px;position:relative;overflow:hidden}
+.mk.s:after{content:'';position:absolute;left:0;top:0;bottom:0;width:50%;background:var(--ink)}
+.mk.x{background:var(--lila);border-color:var(--lila)}
+.mk.x:after{content:'';position:absolute;left:4.5px;top:1.5px;width:4px;height:8px;border:solid #fff;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+.mk.c{border-color:var(--muted)}
+.mk.c:after{content:'';position:absolute;left:3px;right:3px;top:6.5px;height:1.5px;background:var(--muted)}
 .tm{font-family:var(--display);color:var(--ink);font-variant-numeric:tabular-nums;margin-right:10px;white-space:nowrap}
 .row.x .rt,.row.c .rt{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}
 .ms{padding:12px 0;border-bottom:1px solid var(--line)}
 .mh{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
-.ml{font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:var(--ink)}
+.ml{font-size:14px;font-weight:500;color:var(--ink)}
 .mv{font-size:13px;color:var(--body);font-variant-numeric:tabular-nums;text-align:right}
-.mt{height:4px;background:var(--line);margin-top:8px}
-.mt i{display:block;height:4px;background:var(--ink)}
+.mt{height:6px;background:var(--line);margin-top:8px}
+.mt i{display:block;height:6px;background:var(--ink)}
 .gs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 16px}
 .gs .ms .mv{font-family:var(--display);font-size:20px;color:var(--ink);text-align:left;margin-top:4px}
 /* FooterBar */
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;justify-content:space-between;align-items:center;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:500;line-height:1.3}
 .bar b{font-family:var(--display);font-size:14px;font-weight:500;color:var(--ink);letter-spacing:0;font-variant-numeric:tabular-nums;line-height:1.4}
 </style></head><body><div class="wrap">
-<div class="eyebrow">XTEINK X3 · WI-FI AKTARIM</div>
 <h1>Aktarım</h1>
 <div class="rule"></div>
 <div class="dateline"><span class="d" id="clock">Saat ayarlanıyor…</span><span id="dl_books"></span><span id="dl_tasks"></span></div>
-<p class="fixed">Bu sayfa listede sağ yan tuşu basılı tutunca açılır. Cihaz yalnız eşitleme tuşuna (listede sağ yan tuşa kısa bas) basınca kayıtlı Wi-Fi'a bağlanıp depoyla eşitlenir. Bu sayfa yalnız ayar, kitap ve elle düzeltme içindir.</p>
 
-<div class="sec">
-<h2>Brifing</h2><div class="hr"></div>
-<div id="brief"><div class="empty">Yükleniyor…</div></div>
-<div class="kaynak">Kaynak: cihazdaki <code>brifing.txt</code>, işaretlerinle birlikte; X3'teki düzenle. Değiştirmek için cihazda TAMAM tuşunu ya da aşağıdaki elle düzenlemeyi kullan.</div>
+<div class="sec" style="margin-top:26px">
+<h2><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="4" height="15.5"/><rect class="t" x="8" y="7" width="4" height="13"/><path d="M13.5 7.5 17 6.5 20.5 19 17 20ZM3 20H21"/></svg>Kitaplar</h2>
+<div id="books"><div class="empty">Yükleniyor…</div></div>
+<div id="pick"></div>
+<div class="acts">
+<label class="file pri">Kitap ekle<input type="file" id="bf" accept=".epub,.txt,application/epub+zip,text/plain" multiple></label>
+<label class="opt"><input type="checkbox" id="fit" checked> Cihaza uygun hale getir</label>
+<span class="state" id="bst" role="status" hidden></span>
+</div>
+<progress id="bp" max="100" value="0" aria-label="Yükleme" hidden></progress>
+<div class="kaynak" id="drop">EPUB (DRM'siz) ya da TXT. Bilgisayarda dosyayı sayfaya sürükleyip bırakabilirsin. Uygun hale getirme, gömülü fontları siler ve resimleri ekrana göre küçültür.</div>
 </div>
 
 <div class="sec">
-<h2>Eşitleme</h2><div class="hr"></div>
+<h2><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4.5" width="14" height="16" rx="1"/><path class="t" d="M9 3H15V6H9Z"/><path d="M8.500 10.500H15.500M8.500 13.500H15.500M8.500 16.500H13"/></svg>Bugünün listesi</h2><div class="hr"></div>
+<div id="brief"><div class="empty">Yükleniyor…</div></div>
+<div class="acts">
+<label class="file pri">Dosyadan güncelle<input type="file" id="f" accept=".txt,text/plain"></label>
+<span class="state" id="st" role="status" hidden></span>
+</div>
+<details class="in" id="edit"><summary>Elle düzenle</summary>
+<textarea id="t" spellcheck="false" aria-label="brifing.txt" placeholder="Yükleniyor…"></textarea>
+<div class="acts"><button id="save" class="pri">Kaydet</button></div>
+<div class="kaynak">Biçim: <code>[ ] 09:15-10:00 | Görev</code>, <code>## Bölüm</code>, <code>olcu: Etiket | değer | hedef | birim</code>. Kaydedince cihaz yeni listeyi gösterir.</div>
+</details>
+</div>
+
+<!--@cihaz--><details class="sec"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M3.500 6C7 4.500 10 5 12 7V19.500C10 17.500 7 17 3.500 18.500Z"/><path d="M12 7C14 5 17 4.500 20.500 6V18.500C17 17 14 17.500 12 19.500"/></svg>Okuma görünümü<i id="r_now"></i></summary>
+<form id="rf">
+<label class="fld"><span>Yazı boyutu</span><select name="size" id="r_size">
+<option value="27">Küçük · 27</option><option value="30">Orta · 30</option><option value="34">Büyük · 34</option><option value="38">Daha büyük · 38</option><option value="42">En büyük · 42</option></select></label>
+<label class="fld"><span>Satır aralığı</span><select name="space" id="r_space">
+<option value="108">Sık</option><option value="118">Normal</option><option value="132">Geniş</option></select></label>
+<label class="fld"><span>Kenar boşluğu</span><select name="margin" id="r_margin">
+<option value="18">Dar</option><option value="30">Normal</option><option value="42">Geniş</option></select></label>
+<div class="subhead">Örnek sayfa</div>
+<p id="r_demo" style="margin:8px 0 4px;font-family:Georgia,'Times New Roman',serif;text-align:justify;hyphens:auto;border:solid var(--line);border-width:1px 0;background:#fff;color:#111">Örnek paragraf: ekranda yaklaşık böyle görünür. Kitap okurken TAMAM tuşu da yazı boyutunu sırayla büyütür; okuduğun yer korunur.</p>
+<div class="acts"><button type="submit" class="pri">Kaydet</button><span class="state" id="rst" hidden></span></div>
+</form>
+<div class="kaynak">Bir sonraki kitap açılışında geçerli olur. Her boyut ilk açılışta yeniden sayfalanır (birkaç saniye), sonra hızlıdır.</div>
+</details>
+<details class="sec"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.500C8 4.800 16 4.800 21 9.500M6 13C9.500 9.700 14.500 9.700 18 13M9 16.300C10.800 14.700 13.200 14.700 15 16.300"/><circle class="t" cx="12" cy="19" r="1.300"/></svg>Wi-Fi ve eşitleme<i id="s_now"></i></summary>
 <div class="kaynak" id="syncinfo">Yükleniyor…</div>
 <form id="sf">
-<label class="fld"><span>EV WI-FI ADI</span><input name="ssid" id="s_ssid" autocomplete="off"></label>
-<label class="fld"><span>EV WI-FI ŞİFRESİ</span><input name="pass" type="password" id="s_pass" placeholder="değiştirmek için yaz" autocomplete="new-password"></label>
-<label class="fld"><span>İKİNCİ WI-FI ADI (TELEFON)</span><input name="ssid2" id="s_ssid2" placeholder="isteğe bağlı" autocomplete="off"></label>
-<label class="fld"><span>İKİNCİ WI-FI ŞİFRESİ</span><input name="pass2" type="password" id="s_pass2" placeholder="değiştirmek için yaz" autocomplete="new-password"></label>
-<label class="fld"><span>GITHUB ERİŞİM ANAHTARI</span><input name="token" type="password" id="s_token" placeholder="değiştirmek için yaz" autocomplete="off"></label>
-<label class="fld"><span>DEPO</span><input name="repo" id="s_repo" placeholder="gkcnkl/x3-sync" autocomplete="off"></label>
-<label class="fld"><span>DAL</span><input name="branch" id="s_branch" placeholder="main" autocomplete="off"></label>
-<div class="acts"><button type="submit">Kaydet</button><span class="state" id="sst" hidden></span></div>
+<label class="fld"><span>Ev Wi-Fi adı</span><input name="ssid" id="s_ssid" autocomplete="off"></label>
+<label class="fld"><span>Ev Wi-Fi şifresi</span><input name="pass" type="password" id="s_pass" placeholder="değiştirmek için yaz" autocomplete="new-password"></label>
+<label class="fld"><span>İkinci Wi-Fi adı (telefon)</span><input name="ssid2" id="s_ssid2" placeholder="isteğe bağlı" autocomplete="off"></label>
+<label class="fld"><span>İkinci Wi-Fi şifresi</span><input name="pass2" type="password" id="s_pass2" placeholder="değiştirmek için yaz" autocomplete="new-password"></label>
+<label class="fld"><span>GitHub erişim anahtarı</span><input name="token" type="password" id="s_token" placeholder="değiştirmek için yaz" autocomplete="off"></label>
+<label class="fld"><span>Depo</span><input name="repo" id="s_repo" placeholder="gkcnkl/x3-sync" autocomplete="off"></label>
+<label class="fld"><span>Dal</span><input name="branch" id="s_branch" placeholder="main" autocomplete="off"></label>
+<div class="acts"><button type="submit" class="pri">Kaydet</button><span class="state" id="sst" hidden></span></div>
 </form>
-<div class="kaynak">Eşitleme tuşuna basınca cihaz çevrede hangi kayıtlı ağ varsa (ev ya da telefon) ona bağlanır, depodaki <code>brifing.txt</code>'yi alır, tamamladığın görevleri <code>cihaz.txt</code> olarak geri yazar ve saati internetten ayarlar. Anahtar yalnız bu depoya, yalnız "Contents" izniyle olmalı; cihaz onu hiçbir zaman geri göstermez.</div>
-</div>
-
-<div class="sec">
-<h2>Okuma</h2><div class="hr"></div>
-<form id="rf">
-<label class="fld"><span>YAZI BOYUTU</span><select name="size" id="r_size">
-<option value="27">Küçük · 27</option><option value="30">Orta · 30</option><option value="34">Büyük · 34</option><option value="38">Daha büyük · 38</option><option value="42">En büyük · 42</option></select></label>
-<label class="fld"><span>SATIR ARALIĞI</span><select name="space" id="r_space">
-<option value="108">Sık</option><option value="118">Normal</option><option value="132">Geniş</option></select></label>
-<label class="fld"><span>KENAR BOŞLUĞU</span><select name="margin" id="r_margin">
-<option value="18">Dar</option><option value="30">Normal</option><option value="42">Geniş</option></select></label>
-<div class="subhead">ÖRNEK SAYFA</div>
-<p id="r_demo" style="margin:8px 0 4px;font-family:Georgia,'Times New Roman',serif;text-align:justify;hyphens:auto;border:1px solid var(--line);background:#fff;color:#111">Örnek paragraf: ekranda yaklaşık böyle görünür. Kitap okurken TAMAM tuşu da yazı boyutunu sırayla büyütür; okuduğun yer korunur.</p>
-<div class="acts"><button type="submit">Kaydet</button><span class="state" id="rst" hidden></span></div>
-</form>
-<div class="kaynak">Değişiklik bir sonraki kitap açılışında geçerli olur. Her boyut ilk açılışta yeniden sayfalanır (birkaç saniye), sonra hızlıdır.</div>
-</div>
-
-<div class="sec">
-<h2>Kitaplar</h2><div class="hr"></div>
-<div id="books"><div class="empty">Yükleniyor…</div></div>
-<div class="acts">
-<label class="file">Kitap ekle<input type="file" id="bf" accept=".epub,.txt,application/epub+zip,text/plain" multiple></label>
-<label class="opt"><input type="checkbox" id="fit" checked> Cihaza uygun hale getir</label>
-<span class="state" id="bst" hidden></span>
-</div>
-<progress id="bp" max="100" value="0" hidden></progress>
-<div class="kaynak">Kaynak: SD karttaki <code>/kitaplar</code> klasörü, sayfa açılınca okundu. EPUB (DRM'siz) ya da TXT yüklenir. "Cihaza uygun hale getir" EPUB'ı yüklemeden önce bu tarayıcıda düzenler: gömülü fontları siler, resimleri ekran boyutuna (528×792) küçültüp gri tonlu yapar.</div>
-</div>
-
-<div class="sec">
-<h2>Brifing dosyası</h2><div class="hr"></div>
-<details><summary>BRIFING.TXT DOSYASINI ELLE DÜZENLE</summary>
-<textarea id="t" spellcheck="false" placeholder="Yükleniyor…"></textarea>
-<div class="acts">
-<button id="save">Kaydet</button>
-<label class="file">Dosyadan yükle<input type="file" id="f" accept=".txt,text/plain"></label>
-</div>
+<div class="kaynak">Listede sağ yan tuşa kısa basınca cihaz kayıtlı ağa bağlanır, <code>brifing.txt</code>'yi alır, işaretlerini <code>cihaz.txt</code> olarak yazar ve saati ayarlar. Anahtar yalnız bu depoya, yalnız "Contents" izniyle olmalı; cihaz onu hiçbir zaman geri göstermez.</div>
 </details>
-<div class="acts" style="margin-top:6px"><span class="state" id="st" hidden></span></div>
-<div class="kaynak">Kaynak: cihazdaki liste, işaretlerinle birlikte. Kaydedince cihaz dosyayı SD karta yazar ve ekranı yeniler. Biçim: <code>[ ] 09:15-10:00 | Görev</code>, <code>## Bölüm</code>, <code>olcu: Etiket | değer | hedef | birim</code>.</div>
-</div>
+<details class="sec"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="t" x="6" y="3" width="12" height="18" rx="1.500"/><path d="M12 7V14M9 11.500 12 14.500 15 11.500M9.500 17.500H14.500"/></svg>Yazılım<i id="v_now"></i></summary>
+<div class="acts"><label class="file pri">Güncelleme dosyası seç<input type="file" id="vf" accept=".bin"></label><span class="state" id="vst" role="status" hidden></span></div>
+<progress id="vp" max="100" value="0" aria-label="Yazılım yükleme" hidden></progress>
+<div class="kaynak">Adı <code>guncelleme.bin</code> ile biten dosyayı seç. Cihaz dosyayı denetler, kurar ve yeniden açılır; kitapların, ayarların ve okuduğun yer kalır. Pil en az %30 olmalı ya da cihaz şarjda durmalı. Yükleme yarıda kesilirse eski sürüm çalışmaya devam eder.</div>
+</details>
+<div class="kaynak">Bu sayfa, listede sağ yan tuşu basılı tutunca açılır.</div><!--@-->
 </div>
 <div class="bar"><span><b id="b_done">· / ·</b> tamamlandı</span><span id="b_day"></span></div>
 <script>
@@ -243,7 +266,7 @@ window.x3Optimize = (function(){
 <script>
 (function(){
 var t=document.getElementById('t'),st=document.getElementById('st'),ck=document.getElementById('clock');
-function mark(el,m){el.textContent=m;el.hidden=false;el.className='state'+(/amad|alınamad|okunamad|gönderilemed|kaydedilemed|hata/i.test(m)?' late':'')}
+function mark(el,m){el.textContent=m;el.hidden=false;el.className='state'+(/amad|emedi|hata/i.test(m)?' late':'')}
 function show(m){mark(st,m)}
 function p2(n){return(n<10?'0':'')+n}
 var d=new Date();
@@ -278,7 +301,6 @@ function brief(){
     cur.items.push({s:st==='x'?'x':(st==='-'||st==='~')?'c':st==='/'?'s':'',tm:tm,t:rest});
   });
   var h='<div class="bm">';
-  if(head.ust)h+='<div class="eyebrow">'+esc(head.ust)+'</div>';
   h+='<div class="bt">'+esc(head.baslik||'Brifing')+'</div><div class="rule"></div><div class="dateline">';
   if(head.alt)h+='<span class="d">'+esc(head.alt)+'</span>';
   if(head.hava&&head.hava.length>2)h+='<span>'+esc(WX[head.hava[0]]||head.hava[0])+' · '+esc(head.hava[1])+'° / '+esc(head.hava[2])+'°</span>';
@@ -307,19 +329,44 @@ document.getElementById('save').onclick=function(){
 var books=document.getElementById('books'),bst=document.getElementById('bst'),bp=document.getElementById('bp');
 function bshow(m){mark(bst,m)}
 function esc(x){return x.replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+var list=[],sel='',pick=document.getElementById('pick');
+var CLOTH=[['#3e2063','#fff'],['#d5c9ec','#1a1a1a'],['#efede9','#1a1a1a'],['#7a5bb0','#fff'],['#f4f3f1','#1a1a1a'],['#1a1a1a','#fff']];
+function hash(x){for(var h=7,i=0;i<x.length;i++)h=(h*31+x.charCodeAt(i))>>>0;return h}
+function lights(w){var n=Math.max(2,Math.round(w/125)),b=w/n,d='M0 2',o='';
+  for(var i=0;i<n;i++){d+='Q'+(b*(i+.5))+' 28 '+(b*(i+1))+' 2';
+    for(var j=0;j<5;j++){var k=(j+.5)/5,x=b*(i+k),y=2+52*k*(1-k);o+='<ellipse cx="'+x.toFixed(1)+'" cy="'+(y+6.5).toFixed(1)+'" rx="3.2" ry="4.4" fill="#f6cf5b"/>'}}
+  return '<svg class="lit" aria-hidden="true" width="'+w+'" height="32"><path d="'+d+'"/>'+o+'</svg>'}
+var LAMP='<svg class="lamp" aria-hidden="true" width="56" height="86" viewBox="0 0 60 86"><path fill="#f4f3f1" d="M29 79V30H32V79Z"/><path fill="#d5c9ec" d="M8 34C8 12 53 12 53 34ZM14 85C14 80 20 79 24 79H37C41 79 47 80 47 85Z"/><path d="M30.5 17.5V13M43 34V45"/><circle cx="30.5" cy="11.5" r="1.5"/><circle cx="43" cy="47" r="1.8"/></svg>';
+// Books stand in fours and lie in threes; a new board starts when one is full.
+function shelve(){
+  var W=Math.max(240,books.clientWidth),room=W-16,rows=[],cur='',x=0;
+  function put(h,w){if(x&&x+w>room){rows.push([cur,x]);cur='';x=0}cur+=h;x+=w}
+  function tag(b,cls,css,inner){var c=CLOTH[hash(b.n)%6];return '<button type="button" class="'+cls+'" data-b="'+esc(b.n)+'" title="'+esc(b.t)+'" aria-pressed="'+(b.n===sel)+'" style="background:'+c[0]+';color:'+c[1]+';'+css+'">'+inner+'</button>'}
+  for(var i=0,k=0;i<list.length;k++){
+    if(k%2&&list.length-i>2){var p=list.slice(i,i+3),w=Math.min(190,room);put('<div class="pile">'+p.map(function(b){return tag(b,'',"width:"+(w-hash(b.n)%24)+'px',esc(b.t))}).join('')+'</div>',w+14);i+=3}
+    else for(var j=0;j<4&&i<list.length;j++,i++){var b=list[i],q=hash(b.n),h=118+q%28;put(tag(b,'up','width:'+(32+q%3*4)+'px;height:'+h+'px','<span style="width:'+(h-16)+'px">'+esc(b.t)+'</span>'),34+q%3*4)}
+  }
+  rows.push([cur,x]);
+  books.innerHTML=rows.map(function(r){return '<div class="shelf">'+lights(W)+r[0]+(room-r[1]>70?LAMP:'')+'</div>'}).join('');
+  var s=list.filter(function(b){return b.n===sel})[0];
+  pick.innerHTML=s?'<div class="pick"><div class="rb"><div class="rt">'+esc(s.t)+'</div><div class="rm">'+esc(s.m)+'</div>'+(s.p>=0?'<div class="pb"><i style="width:'+s.p+'%"></i></div>':'')+'</div><button type="button" data-n="'+esc(s.n)+'">Sil</button></div>'
+    :'<div class="empty">'+(list.length?'Bir kitaba dokununca bilgisi ve silme düğmesi burada çıkar.':'Raf boş. İlk kitabını aşağıdan ekle.')+'</div>';
+}
+var lastW=0;window.addEventListener('resize',function(){if(books.clientWidth!==lastW){lastW=books.clientWidth;if(document.querySelector('.shelf'))shelve()}});
+books.onclick=function(e){var b=e.target.closest('[data-b]');if(!b)return;var n=b.getAttribute('data-b');sel=sel===n?'':n;shelve();
+  [].forEach.call(books.querySelectorAll('[data-b]'),function(x){if(x.getAttribute('data-b')===n)x.focus({preventScroll:true})})};
 function loadBooks(){
   fetch('/kitaplar').then(function(r){return r.text()}).then(function(x){
     var rows=x.split('\n').filter(Boolean);
     document.getElementById('dl_books').textContent=rows.length+' kitap';
-    if(!rows.length){books.innerHTML='<div class="empty">Raflar boş: SD kartın /kitaplar klasöründe kitap yok.</div>';return}
-    books.innerHTML=rows.map(function(r){var c=r.split('\t');
-      return '<div class="row"><div class="rb"><div class="rt">'+esc(c[1]||c[0])+'</div><div class="rm">'+esc(c[2])+'</div></div><button data-n="'+esc(c[0])+'">Sil</button></div>'}).join('');
+    list=rows.map(function(r){var c=r.split('\t'),p=/%(\d+)/.exec(c[2]||'');return{n:c[0],t:c[1]||c[0],m:c[2]||'',p:p?+p[1]:-1}});
+    shelve();
   }).catch(function(){books.innerHTML='<div class="empty">Liste alınamadı.</div>'});
 }
-books.onclick=function(e){
+pick.onclick=function(e){
   var n=e.target.getAttribute&&e.target.getAttribute('data-n');if(!n)return;
   if(!confirm(n+' silinsin mi?'))return;
-  fetch('/kitap-sil',{method:'POST',body:n}).then(function(r){return r.text()}).then(function(m){bshow(m);loadBooks()});
+  fetch('/kitap-sil',{method:'POST',body:n}).then(function(r){return r.text()}).then(function(m){sel='';bshow(m);loadBooks()}).catch(function(){bshow('Silinemedi, hata')});
 };
 function kb(n){return n<1048576?Math.round(n/1024)+' KB':(n/1048576).toFixed(1)+' MB'}
 function send(blob,name,next){
@@ -340,8 +387,16 @@ function upload(files,i){
     bshow(f.name+': '+kb(f.size)+' → '+kb(b.size));send(b,f.name,next);
   }).catch(function(err){bshow('Dönüştürülemedi ('+err.message+'), olduğu gibi yükleniyor');send(f,f.name,next)});
 }
-document.getElementById('bf').onchange=function(e){upload(e.target.files,0);e.target.value=''};
+document.getElementById('bf').onchange=function(e){var l=[].slice.call(e.target.files);e.target.value='';upload(l,0)};
 loadBooks();
+// Files dropped anywhere on the page go to the shelf.
+var drag=0;
+['dragenter','dragover','dragleave','drop'].forEach(function(n){document.addEventListener(n,function(e){
+  if(!e.dataTransfer||[].indexOf.call(e.dataTransfer.types,'Files')<0)return;e.preventDefault();
+  if(n==='dragenter')drag++;if(n==='dragleave')drag--;if(n==='drop')drag=0;document.body.classList.toggle('drop',drag>0);
+  if(n==='drop'){var l=[].filter.call(e.dataTransfer.files,function(f){return/\.(epub|txt)$/i.test(f.name)});if(l.length)upload(l,0);else bshow('Eklenemedi: yalnız EPUB ve TXT')}
+})});
+//@cihaz
 var sst=document.getElementById('sst'),si=document.getElementById('syncinfo');
 function sshow(m){mark(sst,m)}
 function loadSettings(){
@@ -351,6 +406,7 @@ function loadSettings(){
     document.getElementById('s_repo').value=c[1]||'';
     document.getElementById('s_branch').value=c[2]||'';
     document.getElementById('s_ssid2').value=c[5]||'';
+    document.getElementById('s_now').textContent=c[3]?(c[0]||'kayıtlı'):'ayarlanmadı';
     si.textContent=c[3]?('Kayıtlı: anahtar '+c[3]+(c[4]==='1'?' · ev Wi-Fi şifresi':'')+(c[6]==='1'?' · ikinci Wi-Fi şifresi':'')+'. Değiştirmediğin alanlar olduğu gibi kalır; şifre ve anahtar alanlarını boş bırakırsan eskisi korunur.'):'Eşitleme henüz ayarlanmadı.';
   }).catch(function(){si.textContent='Ayarlar okunamadı.'});
 }
@@ -367,7 +423,8 @@ var rf=document.getElementById('rf'),rst=document.getElementById('rst'),demo=doc
 // Preview at the device's scale: the 528 px wide panel shown 300 px wide.
 function rdemo(){var k=300/528,sz=+rf.size.value,sp=+rf.space.value,mg=+rf.margin.value;
   demo.style.width='300px';demo.style.boxSizing='border-box';demo.style.fontSize=(sz*k)+'px';
-  demo.style.lineHeight=(sp/100)+'';demo.style.padding='10px '+(mg*k)+'px'}
+  demo.style.lineHeight=(sp/100)+'';demo.style.padding='10px '+(mg*k)+'px';
+  document.getElementById('r_now').textContent=['size','space','margin'].map(function(n){var o=rf[n].options[rf[n].selectedIndex];return o?o.text.split(' · ')[0]:''}).join(', ')}
 ['size','space','margin'].forEach(function(n){rf[n].onchange=rdemo});
 rf.size.value='34';rf.space.value='118';rf.margin.value='30';rdemo();
 fetch('/okuma').then(function(r){return r.text()}).then(function(x){var c=x.split('\t');
@@ -375,9 +432,22 @@ fetch('/okuma').then(function(r){return r.text()}).then(function(x){var c=x.spli
 rf.onsubmit=function(e){e.preventDefault();mark(rst,'Kaydediliyor…');
   fetch('/okuma',{method:'POST',body:new URLSearchParams(new FormData(rf))}).then(function(r){return r.text()})
   .then(function(m){mark(rst,m)}).catch(function(){mark(rst,'Kaydedilemedi')})};
+var vst=document.getElementById('vst'),vp=document.getElementById('vp'),vn=document.getElementById('v_now');
+fetch('/surum').then(function(r){return r.ok?r.text():''}).then(function(v){vn.textContent=v}).catch(function(){});
+document.getElementById('vf').onchange=function(e){
+  var f=e.target.files[0];e.target.value='';if(!f)return;
+  if(!confirm(f.name+' cihaza yüklensin mi?'))return;
+  var fd=new FormData();fd.append('yazilim',f,'x3.bin');
+  var x=new XMLHttpRequest();x.open('POST','/yazilim');vp.hidden=false;vp.value=0;mark(vst,'Yükleniyor…');
+  x.upload.onprogress=function(e){if(e.lengthComputable)vp.value=e.loaded*100/e.total};
+  x.onload=function(){vp.hidden=true;mark(vst,x.responseText)};
+  x.onerror=function(){vp.hidden=true;mark(vst,'Yüklenemedi, bağlantı kesildi')};
+  x.send(fd);
+};
+//@
 document.getElementById('f').onchange=function(e){
   var file=e.target.files[0];if(!file)return;
-  var rd=new FileReader();rd.onload=function(){t.value=rd.result;show('Dosya yüklendi, Kaydet’e bas')};rd.readAsText(file,'utf-8');
+  var rd=new FileReader();rd.onload=function(){t.value=rd.result;tally();brief();document.getElementById('save').click()};rd.readAsText(file,'utf-8');e.target.value='';
 };
 })();
 </script></body></html>
